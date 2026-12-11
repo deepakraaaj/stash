@@ -253,8 +253,15 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         self.connect("notify::is-active", self._on_active_changed)
 
     def _open_settings(self, *_):
+        # Get an xdg-activation token while this popup still has focus from the click, and hand
+        # it to Settings; without it GNOME shows "WinClip Settings is ready" instead of raising it.
+        token = self.get_display().get_app_launch_context().get_startup_notify_id(None, [])
         self.hide()
-        self.app.settings_app.activate()
+        settings_app = self.app.settings_app
+        if settings_app.get_is_remote():
+            settings_app.activate()
+        else:
+            settings_app.show_window(token)
 
     def warm_up(self):
         """Pay one-time, process-wide costs before the first Toggle instead of during it:

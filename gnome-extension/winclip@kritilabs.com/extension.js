@@ -55,6 +55,14 @@ function isWinClipWindow(win) {
         (win.get_gtk_application_id() ?? '').toLowerCase() === id;
 }
 
+// WinClip's own Settings window: raise it when it appears, so GNOME doesn't show a
+// "WinClip Settings is ready" notification instead (focus-stealing prevention).
+function isWinClipSettingsWindow(win) {
+    const id = `${APP_ID}.Settings`.toLowerCase();
+    return (win?.get_gtk_application_id() ?? '').toLowerCase() === id ||
+        (win?.get_wm_class() ?? '').toLowerCase() === id;
+}
+
 function isTerminalWindow(win) {
     const wmClass = (win?.get_wm_class() ?? '').toLowerCase();
     return TERMINAL_CLASSES.some(t => wmClass.includes(t));
@@ -305,6 +313,8 @@ export default class WinClipExtension extends Extension {
             this._forgetWindow(win);
             if (isWinClipWindow(win))
                 this._placeAtPointer(win);
+            else if (isWinClipSettingsWindow(win))
+                Main.activateWindow(win);
         });
         const unmanagedId = win.connect('unmanaged', () => this._forgetWindow(win));
         this._windowSignals.set(win, [shownId, unmanagedId]);

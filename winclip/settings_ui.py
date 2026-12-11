@@ -30,10 +30,15 @@ class SettingsApp(Adw.Application):
             self.window = SettingsWindow(self)
 
     def do_activate(self):
+        self.show_window(None)
+
+    def show_window(self, activation_token):
         if self.window is None:
             self.prepare()
         else:
             self.window.refresh()
+        if activation_token:
+            self.window.set_startup_id(activation_token)  # Wayland: lets GNOME raise it
         self.window.present()
 
 
