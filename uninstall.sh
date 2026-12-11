@@ -14,6 +14,7 @@ fi
 rm -rf "$HOME/.local/lib/winclip"
 rm -f "$HOME/.local/bin/winclip" \
       "$HOME/.local/share/dbus-1/services/com.kritilabs.WinClip.service" \
+      "$HOME/.local/share/dbus-1/services/com.kritilabs.WinClip.Settings.service" \
       "$HOME/.config/autostart/com.kritilabs.WinClip.desktop" \
       "$HOME/.local/share/applications/com.kritilabs.WinClip.Settings.desktop"
 

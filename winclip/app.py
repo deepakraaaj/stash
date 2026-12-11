@@ -111,6 +111,13 @@ class WinClipApp(Adw.Application):
         # Realize (surface, CSS) and warm GPU/font/icon caches while idle, so the first
         # Toggle is closer to later ones.
         GLib.idle_add(lambda: self.window.realize() or self.window.warm_up() or GLib.SOURCE_REMOVE)
+
+        # Host the Settings window here: no new process, GTK already warm -> opens instantly.
+        self._host_settings()
+        # If an older standalone Settings window held the name, take over once it closes.
+        Gio.bus_watch_name(Gio.BusType.SESSION, "com.kritilabs.WinClip.Settings",
+                           Gio.BusNameWatcherFlags.NONE, None,
+                           lambda *_: self.settings_app.get_is_remote() and self._host_settings())
         self.backend = backends.create(self)
         self.backend.start()
 
@@ -124,6 +131,19 @@ class WinClipApp(Adw.Application):
         if hasattr(self.backend, "stop"):
             self.backend.stop()
         Adw.Application.do_shutdown(self)
+
+    def _host_settings(self):
+        from .settings_ui import SettingsApp
+        if getattr(self, "settings_app", None):
+            self._retired_settings_app = self.settings_app  # keep alive: avoids a GIO warning
+        self.settings_app = SettingsApp(hosted=True)
+        try:
+            self.settings_app.register(None)
+        except GLib.Error as e:
+            print(f"winclip: settings unavailable in-process: {e.message}")
+            return
+        if not self.settings_app.get_is_remote():
+            GLib.idle_add(lambda: self.settings_app.prepare() or GLib.SOURCE_REMOVE)
 
     # -- settings -------------------------------------------------------------
     def _on_settings_file_changed(self, _monitor, _file, _other, event):

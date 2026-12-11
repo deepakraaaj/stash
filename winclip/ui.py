@@ -2,10 +2,9 @@
 Gtk.GridView recycling a few dozen cards) over a Gtk.StringList of item ids, kept in sync incrementally from store events, so cost
 does not grow with history size."""
 import os
-import sys
 import threading
 
-from gi.repository import Gdk, Gio, GLib, GObject, Graphene, Gsk, Gtk, Pango
+from gi.repository import Gdk, GLib, GObject, Graphene, Gsk, Gtk, Pango
 
 EMPTY_TEXT = "You'll see your clipboard history here once you've copied something."
 PREVIEW_CHARS = 400   # never lay out megabytes of text in a 3-line label
@@ -255,7 +254,7 @@ class ClipboardWindow(Gtk.ApplicationWindow):
 
     def _open_settings(self, *_):
         self.hide()
-        Gio.Subprocess.new([sys.executable, "-m", "winclip", "settings"], Gio.SubprocessFlags.NONE)
+        self.app.settings_app.activate()
 
     def warm_up(self):
         """Pay one-time, process-wide costs before the first Toggle instead of during it:

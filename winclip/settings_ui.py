@@ -1,5 +1,8 @@
-"""WinClip Settings window. Runs as its own small app (separate id, so the GNOME extension
-doesn't treat it as the popup). Every change is saved immediately; the daemon watches the file."""
+"""WinClip Settings window. Its own application id (so GNOME shows it as "WinClip Settings" and
+the extension doesn't treat it as the popup), but normally hosted inside the running WinClip
+daemon: GTK is already warm there, so it opens instantly. `winclip settings` and the app-grid
+launcher just activate that instance over D-Bus. Every change is saved immediately; the daemon
+watches the settings file."""
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -16,18 +19,28 @@ AUTO_DELETE_LABELS = ["Never", "After 1 hour", "After 1 day", "After 7 days", "A
 
 
 class SettingsApp(Adw.Application):
-    def __init__(self):
+    def __init__(self, hosted=False):
         super().__init__(application_id=APP_ID)
+        self.hosted = hosted   # inside the daemon: keep the window around for instant reopen
+        self.window = None
+
+    def prepare(self):
+        """Build the window ahead of time (hidden) so the first open is instant."""
+        if self.window is None:
+            self.window = SettingsWindow(self)
 
     def do_activate(self):
-        win = self.get_active_window() or SettingsWindow(self)
-        win.present()
+        if self.window is None:
+            self.prepare()
+        else:
+            self.window.refresh()
+        self.window.present()
 
 
 class SettingsWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="WinClip Settings",
-                         default_width=480, default_height=620)
+                         default_width=480, default_height=620, hide_on_close=app.hosted)
         self.values = settings.load()
 
         page = Adw.PreferencesPage()
@@ -111,6 +124,9 @@ class SettingsWindow(Adw.ApplicationWindow):
 
         bus.call(DAEMON_ID, "/com/kritilabs/WinClip", DAEMON_ID, method, args, None,
                  Gio.DBusCallFlags.NONE, 2000, None, done)
+
+    def refresh(self):
+        self._refresh_groups()
 
     def _refresh_groups(self, *_):
         self._daemon("GetGroups", None, lambda reply: self._show_groups(reply.unpack()[0]))

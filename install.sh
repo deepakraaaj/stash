@@ -44,6 +44,11 @@ EOF
 
 # Settings entry in the app grid / launcher
 mkdir -p "$HOME/.local/share/applications"
+cat > "$HOME/.local/share/dbus-1/services/com.kritilabs.WinClip.Settings.service" <<EOF
+[D-BUS Service]
+Name=com.kritilabs.WinClip.Settings
+Exec=$BIN daemon
+EOF
 cat > "$HOME/.local/share/applications/com.kritilabs.WinClip.Settings.desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -54,6 +59,7 @@ Icon=edit-paste
 Categories=Utility;Settings;
 Keywords=clipboard;history;paste;
 StartupNotify=true
+DBusActivatable=true
 EOF
 
 # 4. Desktop integration
@@ -82,9 +88,18 @@ PY
   [[ "$SESSION" == wayland ]] && NEED_RELOGIN=1
 fi
 
-# 5. Start the daemon now
+# 5. (Re)start the daemon. Start it through D-Bus so it runs as a clean session service, not
+#    inside whatever launched this script (e.g. an editor's sandbox, which GNOME would then
+#    treat as the owner of WinClip's windows).
 "$BIN" quit >/dev/null 2>&1 || true
-nohup "$BIN" daemon >/dev/null 2>&1 &
+dbus_call() { gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+                --method "org.freedesktop.DBus.$1" "${@:2}"; }
+for _ in $(seq 30); do
+  dbus_call NameHasOwner com.kritilabs.WinClip 2>/dev/null | grep -q true || break
+  sleep 0.1
+done
+dbus_call ReloadConfig >/dev/null 2>&1 || true
+dbus_call StartServiceByName com.kritilabs.WinClip 0 >/dev/null
 
 echo "WinClip installed."
 if [[ "$DESKTOP" == *GNOME* ]]; then
