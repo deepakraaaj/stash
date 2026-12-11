@@ -1,63 +1,123 @@
-"""The popup: built once, shown/hidden on Toggle, rows updated incrementally."""
+"""The popup: built once, shown/hidden on Toggle. The list is virtualized (a one-column
+Gtk.GridView recycling a few dozen cards) over a Gtk.StringList of item ids, kept in sync incrementally from store events, so cost
+does not grow with history size."""
 import os
 import sys
 import threading
 
-from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Pango
+from gi.repository import Gdk, Gio, GLib, GObject, Graphene, Gsk, Gtk, Pango
 
 EMPTY_TEXT = "You'll see your clipboard history here once you've copied something."
 PREVIEW_CHARS = 400   # never lay out megabytes of text in a 3-line label
 THUMB_HEIGHT = 120
 EMPTY_GROUP_TEXT = "Nothing in this group yet. Use ⋯ on an item and choose a group."
+ACTIVATE_KEYS = (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_ISO_Enter, Gdk.KEY_space, Gdk.KEY_KP_Space)
 
 
-class ClipRow(Gtk.ListBoxRow):
-    def __init__(self, window, item):
-        super().__init__()
+class ClipCard(Gtk.Box):
+    """One card. The ListView recycles cards: bind() points one at another history item."""
+
+    def __init__(self, window):
+        super().__init__(spacing=8)
         self.window = window
-        self.item = item
+        self.item = None
+        self.popover = None      # built on first ⋯ click, then reused for whatever item is bound
+        self.pin_btn = None
         self.add_css_class("clip")
-        box = Gtk.Box(spacing=8)
-        self.set_child(box)
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True)
-        if item.kind == "text":
-            label = Gtk.Label(label=item.text[:PREVIEW_CHARS], xalign=0, yalign=0,
-                              wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, lines=3,
-                              ellipsize=Pango.EllipsizeMode.END, max_width_chars=1,
-                              hexpand=True)
-            content.append(label)
-        else:
-            self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.SCALE_DOWN, can_shrink=True,
-                                       hexpand=True, halign=Gtk.Align.START)
-            self.picture.set_size_request(-1, THUMB_HEIGHT)
-            content.append(self.picture)
-            window.load_texture(item.sha, self.picture)
+        self.label = Gtk.Label(xalign=0, yalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+                               lines=3, ellipsize=Pango.EllipsizeMode.END, max_width_chars=1,
+                               hexpand=True)
+        self.picture = Gtk.Picture(content_fit=Gtk.ContentFit.SCALE_DOWN, can_shrink=True,
+                                   hexpand=True, halign=Gtk.Align.START)
+        content.append(self.label)
+        content.append(self.picture)
         self.group_label = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
         self.group_label.add_css_class("group-chip")
         content.append(self.group_label)
-        box.append(content)
+        self.append(content)
 
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.START)
-        self.pin_icon = Gtk.Image(icon_name="view-pin-symbolic", visible=item.pinned)
+        self.pin_icon = Gtk.Image(icon_name="view-pin-symbolic")
         self.pin_icon.add_css_class("pin-indicator")
+        self.more = Gtk.MenuButton(icon_name="view-more-horizontal-symbolic",
+                                   tooltip_text="See more", always_show_arrow=False)
+        self.more.set_create_popup_func(self._build_popover)
+        self.more.add_css_class("flat")
+        self.more.add_css_class("more")
+        side.append(self.more)
+        side.append(self.pin_icon)
+        self.append(side)
 
+        drag = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
+        drag.connect("prepare", lambda *_: self.item and Gdk.ContentProvider.new_for_value(self.item.id))
+        drag.connect("drag-begin", self._on_drag_begin)
+        drag.connect("drag-end", lambda *_: window.set_dragging(False))
+        self.add_controller(drag)
+
+        # Single click pastes (the ListView only selects on click).
+        click = Gtk.GestureClick()
+        click.connect("pressed", self._on_pressed)
+        click.connect("released", self._on_released)
+        self.add_controller(click)
+        self._press_ok = False
+
+    def bind(self, item):
+        self.item = item
+        text = item.kind == "text"
+        self.label.set_visible(text)
+        self.picture.set_visible(not text)
+        if text:
+            self.label.set_label(item.text[:PREVIEW_CHARS])
+        else:
+            self.picture.set_paintable(None)
+            self.picture.set_size_request(-1, THUMB_HEIGHT)
+            self.window.load_texture(item.sha, self.picture, lambda: self.item is item)
+        self.sync()
+
+    def unbind(self):
+        if self.popover:
+            self.popover.popdown()   # keeps window._open_popovers right when a row is recycled
+        self.item = None
+
+    def sync(self):
+        item = self.item
+        self.pin_icon.set_visible(item.pinned)
+        if self.pin_btn:
+            self.pin_btn.set_tooltip_text("Unpin" if item.pinned else "Pin")
+        self.group_label.set_label(item.group)
+        self.group_label.set_visible(bool(item.group))
+
+    def _on_pressed(self, _gesture, _n, _x, _y):
+        self._press_ok = self.window._open_popovers <= 0
+
+    def _on_released(self, _gesture, n_press, _x, _y):
+        if n_press == 1 and self._press_ok and self.item:
+            self.window.app.paste(self.item)
+
+    def _on_drag_begin(self, source, _drag):
+        source.set_icon(Gtk.WidgetPaintable.new(self), 20, 20)
+        self.window.set_dragging(True)
+
+    def _build_popover(self, _button):
+        window = self.window
         self.pin_btn = Gtk.Button(icon_name="view-pin-symbolic")
         self.pin_btn.add_css_class("flat")
-        self.pin_btn.connect("clicked", lambda *_: window.toggle_pin(self.item))
+        self.pin_btn.connect("clicked", lambda *_: self.item and window.toggle_pin(self.item))
         delete_btn = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text="Delete")
         delete_btn.add_css_class("flat")
-        delete_btn.connect("clicked", lambda *_: window.delete(self.item))
+        delete_btn.connect("clicked", lambda *_: self.item and window.delete(self.item))
         actions = Gtk.Box(spacing=2, halign=Gtk.Align.CENTER)
         actions.append(self.pin_btn)
         actions.append(delete_btn)
 
         # Group menu: rebuilt each time the popover opens, so it shows current groups.
         self.group_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        self.new_group = Gtk.Button(label="New group…", halign=Gtk.Align.FILL)
-        self.new_group.add_css_class("flat")
-        self.new_group.get_child().set_xalign(0)
-        self.new_group.connect("clicked", self._on_new_group)
+        new_group = Gtk.Button(label="New group…", halign=Gtk.Align.FILL)
+        new_group.add_css_class("flat")
+        new_group.get_child().set_xalign(0)
+        new_group.connect("clicked", self._on_new_group)
         menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         menu.add_css_class("item-menu")
         menu.append(actions)
@@ -66,38 +126,16 @@ class ClipRow(Gtk.ListBoxRow):
         heading.add_css_class("menu-heading")
         menu.append(heading)
         menu.append(self.group_box)
-        menu.append(self.new_group)
+        menu.append(new_group)
 
         self.popover = Gtk.Popover(child=menu)
         self.popover.connect("notify::visible", window.on_popover_visible)
         self.popover.connect("notify::visible", self._on_popover_visible)
-        more = Gtk.MenuButton(icon_name="view-more-horizontal-symbolic", popover=self.popover,
-                              tooltip_text="See more", always_show_arrow=False)
-        more.add_css_class("flat")
-        more.add_css_class("more")
-        side.append(more)
-        side.append(self.pin_icon)
-        box.append(side)
+        self.more.set_popover(self.popover)
         self.sync()
 
-        drag = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
-        drag.connect("prepare", lambda *_: Gdk.ContentProvider.new_for_value(self.item.id))
-        drag.connect("drag-begin", self._on_drag_begin)
-        drag.connect("drag-end", lambda *_: window.set_dragging(False))
-        self.add_controller(drag)
-
-    def _on_drag_begin(self, source, _drag):
-        source.set_icon(Gtk.WidgetPaintable.new(self), 20, 20)
-        self.window.set_dragging(True)
-
-    def sync(self):
-        self.pin_icon.set_visible(self.item.pinned)
-        self.pin_btn.set_tooltip_text("Unpin" if self.item.pinned else "Pin")
-        self.group_label.set_label(self.item.group)
-        self.group_label.set_visible(bool(self.item.group))
-
     def _on_popover_visible(self, popover, _pspec):
-        if not popover.get_visible():
+        if not popover.get_visible() or not self.item:
             return
         while child := self.group_box.get_first_child():
             self.group_box.remove(child)
@@ -108,12 +146,14 @@ class ClipRow(Gtk.ListBoxRow):
                              halign=Gtk.Align.FILL)
             btn.add_css_class("flat")
             btn.get_child().set_xalign(0)
-            btn.connect("clicked", lambda _b, n=name: self.window.set_item_group(self.item, n))
+            btn.connect("clicked", lambda _b, n=name: self.item and self.window.set_item_group(self.item, n))
             self.group_box.append(btn)
 
     def _on_new_group(self, _button):
+        item = self.item
         self.popover.popdown()
-        self.window.ask_group_name(self.item.id)
+        if item:
+            self.window.ask_group_name(item.id)
 
 
 class ClipboardWindow(Gtk.ApplicationWindow):
@@ -124,7 +164,8 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         self.app = app
         self.store = app.store
         self.add_css_class("winclip")
-        self.rows = {}        # item id -> ClipRow
+        self._items = {i.id: i for i in self.store.items}   # item id -> Item
+        self._cards = {}      # item id -> ClipCard currently bound to it
         self.textures = {}    # sha -> Gdk.Texture (decoded once)
         self._open_popovers = 0
         self.current_group = None   # None = "All" tab
@@ -178,12 +219,21 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         self.tabs.add_named(self.name_entry, "name")
         panel.append(self.tabs)
 
-        self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE,
-                                activate_on_single_click=True)
+        # Model: ids, newest-first (mirrors store.items) -> group filter -> selection.
+        self.model = Gtk.StringList.new([i.id for i in self.store.items])
+        self.filter = Gtk.CustomFilter.new(self._filter_func)
+        self.filtered = Gtk.FilterListModel(model=self.model, filter=self.filter)
+        self.selection = Gtk.SingleSelection(model=self.filtered, autoselect=False,
+                                             can_unselect=True)
+        factory = Gtk.SignalListItemFactory()
+        factory.connect("setup", lambda _f, li: li.set_child(ClipCard(self)))
+        factory.connect("bind", self._on_bind)
+        factory.connect("unbind", self._on_unbind)
+        # A one-column GridView rather than a ListView: both recycle widgets, but ListView
+        # keeps ~200 cards alive (each laid out on every show), GridView only ~30 rows.
+        self.list = Gtk.GridView(model=self.selection, factory=factory,
+                                 min_columns=1, max_columns=1)
         self.list.add_css_class("clips")
-        self.list.set_filter_func(
-            lambda row: self.current_group is None or row.item.group == self.current_group)
-        self.list.connect("row-activated", lambda _l, row: self.app.paste(row.item))
         self.scroller = Gtk.ScrolledWindow(child=self.list, vexpand=True,
                                            hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.empty = empty = Gtk.Label(label=EMPTY_TEXT, wrap=True, justify=Gtk.Justification.CENTER,
@@ -194,8 +244,6 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         self.stack.add_named(empty, "empty")
         panel.append(self.stack)
 
-        for item in self.store.items:
-            self._insert_row(item, -1)
         self._rebuild_tabs()
         self._sync_empty()
         self.store.connect(self._on_store_event)
@@ -209,6 +257,44 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         self.hide()
         Gio.Subprocess.new([sys.executable, "-m", "winclip", "settings"], Gio.SubprocessFlags.NONE)
 
+    def warm_up(self):
+        """Pay one-time, process-wide costs before the first Toggle instead of during it:
+        GPU renderer start-up and pipelines, font loading + glyph cache, symbolic icons.
+        Renders offscreen (nothing is shown); call after realize(). Widget layout is
+        deliberately not pre-computed: measuring before the first map made every later
+        open slower."""
+        renderer = self.get_renderer()
+        if renderer is None or self.get_visible():
+            return
+        fg = Gdk.RGBA(red=1, green=1, blue=1, alpha=1)
+        snap = Gtk.Snapshot()
+        sample = "".join(map(chr, range(32, 127))) + "…⋯—’“”✓·"
+        # body text, bold title (1.05em), tabs (0.9em), group chip (0.8em)
+        for weight, scale in ((Pango.Weight.NORMAL, 1.0), (Pango.Weight.BOLD, 1.0),
+                              (Pango.Weight.BOLD, 1.05), (Pango.Weight.NORMAL, 0.9),
+                              (Pango.Weight.BOLD, 0.9), (Pango.Weight.NORMAL, 0.8)):
+            layout = self.create_pango_layout(sample)
+            attrs = Pango.AttrList()
+            attrs.insert(Pango.attr_weight_new(weight))
+            attrs.insert(Pango.attr_scale_new(scale))
+            layout.set_attributes(attrs)
+            snap.append_layout(layout, fg)
+        theme = Gtk.IconTheme.get_for_display(self.get_display())
+        for name in ("view-more-horizontal-symbolic", "view-pin-symbolic", "emblem-system-symbolic",
+                     "list-add-symbolic", "user-trash-symbolic"):
+            icon = theme.lookup_icon(name, None, 16, self.get_scale_factor(),
+                                     Gtk.TextDirection.NONE, 0)
+            icon.snapshot_symbolic(snap, 16, 16, [fg])
+        rect = Graphene.Rect().init(0, 0, 40, 40)
+        rounded = Gsk.RoundedRect()
+        rounded.init_from_rect(rect, 6)
+        snap.append_outset_shadow(rounded, fg, 0, 6, 0, 18)   # the panel's drop shadow
+        snap.push_rounded_clip(rounded)
+        snap.append_color(fg, rect)
+        snap.pop()
+        snap.append_border(rounded, [1, 1, 1, 1], [fg] * 4)
+        renderer.render_texture(snap.to_node(), None)
+
     # -- show / hide ----------------------------------------------------------
     def toggle(self):
         if self.get_visible():
@@ -218,12 +304,9 @@ class ClipboardWindow(Gtk.ApplicationWindow):
             self._end_naming()
         if self.current_group not in self.store.groups:
             self._select_tab(None)
-        first = self._first_visible_row()
-        if first:
-            self.list.select_row(first)
-            first.grab_focus()
         self.scroller.get_vadjustment().set_value(0)
         self.present()
+        self._select(0)   # after present(): the list only moves focus into a mapped window
 
     def on_popover_visible(self, popover, _pspec):
         self._open_popovers += 1 if popover.get_visible() else -1
@@ -249,14 +332,21 @@ class ClipboardWindow(Gtk.ApplicationWindow):
             step = 1 if keyval == Gdk.KEY_Right else -1
             self._select_tab(tabs[(tabs.index(self.current_group) + step) % len(tabs)])
             return True
-        row = self.list.get_selected_row()
-        if row is None:
+        item = self.selected_item()
+        if item is None:
+            return False
+        if keyval in ACTIVATE_KEYS:
+            # Like ListBox row activation: only when a card itself has keyboard focus.
+            focus = self.get_focus()
+            if focus is not None and (focus is self.list or focus.get_parent() is self.list):
+                self.app.paste(item)
+                return True
             return False
         if keyval == Gdk.KEY_Delete:
-            self.delete(row.item)
+            self.delete(item)
             return True
         if keyval in (Gdk.KEY_p, Gdk.KEY_P) and not state & Gdk.ModifierType.CONTROL_MASK:
-            self.toggle_pin(row.item)
+            self.toggle_pin(item)
             return True
         return False
 
@@ -267,53 +357,101 @@ class ClipboardWindow(Gtk.ApplicationWindow):
 
     def delete(self, item):
         self._close_popover(item)
-        row = self.rows.get(item.id)
-        next_row = None
-        if row:
-            idx = row.get_index()
-            next_row = self.list.get_row_at_index(idx + 1) or self.list.get_row_at_index(idx - 1)
+        pos = self._visible_pos(item.id)
         self.store.delete(item.id)
-        if next_row:
-            self.list.select_row(next_row)
-            next_row.grab_focus()
+        if pos is not None:   # select the next item, or the previous one if it was the last
+            self._select(min(pos, self.filtered.get_n_items() - 1))
 
     def set_item_group(self, item, name):
         self._close_popover(item)
         self.store.set_group(item.id, name)
 
     def _close_popover(self, item):
-        row = self.rows.get(item.id)
-        if row:
-            row.popover.popdown()
+        card = self._cards.get(item.id)
+        if card and card.popover:
+            card.popover.popdown()
 
     # -- incremental model sync -----------------------------------------------
     def _on_store_event(self, event, item, index):
         if event == "insert":
-            row = self.rows.get(item.id)
-            if row:
-                self.list.remove(row)   # move: keep the widget (and its texture)
-                self.list.insert(row, index)
-            else:
-                self._insert_row(item, index)
+            if item.id in self._items:   # re-copied: move to `index`
+                pos = self._model_pos(item.id)
+                if pos is not None:
+                    self.model.remove(pos)
+            self._items[item.id] = item
+            self.model.splice(index, 0, [item.id])
         elif event == "remove":
-            row = self.rows.pop(item.id, None)
-            if row:
-                self.list.remove(row)
+            self._close_popover(item)
+            pos = self._model_pos(item.id)
+            if pos is not None:
+                self.model.remove(pos)
+            self._items.pop(item.id, None)
             if item.kind == "image" and not any(i.sha == item.sha for i in self.store.items):
                 self.textures.pop(item.sha, None)
         elif event == "update":
-            row = self.rows.get(item.id)
-            if row:
-                row.sync()
-                row.changed()   # group may have changed: re-run the tab filter
+            card = self._cards.get(item.id)
+            if card:
+                card.sync()
+            if self.current_group is not None:   # group may have changed: re-filter this item
+                pos = self._model_pos(item.id)
+                if pos is not None:
+                    self.model.items_changed(pos, 1, 1)
         elif event == "groups":
             if index and self.current_group == index[0]:   # renamed the open tab: follow it
                 self.current_group = index[1]
+                self.filter.changed(Gtk.FilterChange.DIFFERENT)
             if self.current_group not in self.store.groups:
                 self.current_group = None
-                self.list.invalidate_filter()
+                self.filter.changed(Gtk.FilterChange.LESS_STRICT)
             self._rebuild_tabs()
         self._sync_empty()
+
+    # -- list model helpers ---------------------------------------------------
+    def _filter_func(self, obj):
+        group = self.current_group
+        return group is None or self._items[obj.get_string()].group == group
+
+    def _on_bind(self, _factory, list_item):
+        item = self._items[list_item.get_item().get_string()]
+        card = list_item.get_child()
+        card.bind(item)
+        self._cards[item.id] = card
+
+    def _on_unbind(self, _factory, list_item):
+        card = list_item.get_child()
+        if card.item and self._cards.get(card.item.id) is card:
+            del self._cards[card.item.id]
+        card.unbind()
+
+    def _model_pos(self, item_id):
+        pos = self.model.find(item_id)
+        return None if pos == Gtk.INVALID_LIST_POSITION else pos
+
+    def _visible_pos(self, item_id):
+        """Position of an item in the (group-filtered) list, or None."""
+        pos = self.selection.get_selected()
+        if pos != Gtk.INVALID_LIST_POSITION and \
+                self.filtered.get_item(pos).get_string() == item_id:
+            return pos
+        for pos in range(self.filtered.get_n_items()):
+            if self.filtered.get_item(pos).get_string() == item_id:
+                return pos
+        return None
+
+    def selected_item(self):
+        obj = self.selection.get_selected_item()
+        return self._items.get(obj.get_string()) if obj else None
+
+    def _select(self, pos, select=True):
+        """Select (optionally) and focus the visible item at `pos`, scrolling it into view."""
+        if 0 <= pos < self.filtered.get_n_items():
+            flags = Gtk.ListScrollFlags.FOCUS
+            if select:
+                flags |= Gtk.ListScrollFlags.SELECT
+            self.list.scroll_to(pos, flags, None)
+            # scroll_to only moves focus if it is already inside the list; grab_focus()
+            # focuses the item scroll_to just made the list's focus item.
+            self.list.grab_focus()
 
     # -- group tabs -----------------------------------------------------------
     def _rebuild_tabs(self):
@@ -344,10 +482,14 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         self._dragging = dragging
         self._sync_tabs_visible()
 
-    @staticmethod
-    def _drop_target(on_drop):
+    def _drop_target(self, on_drop):
+        def drop(_target, item_id, _x, _y):
+            ok = bool(on_drop(item_id))
+            # The dropped card may be filtered out and recycled before its drag-end fires.
+            self.set_dragging(False)
+            return ok
         target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
-        target.connect("drop", lambda _t, item_id, _x, _y: bool(on_drop(item_id)))
+        target.connect("drop", drop)
         return target
 
     def ask_group_name(self, item_id):
@@ -369,44 +511,30 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         self._pending_item = None
         self.tabs.set_visible_child_name("tabs")
         self._sync_tabs_visible()
-        row = self.list.get_selected_row() or self._first_visible_row()
-        if row:
-            row.grab_focus()
+        pos = self.selection.get_selected()
+        self._select(0 if pos == Gtk.INVALID_LIST_POSITION else pos, select=False)
 
     def _select_tab(self, name):
         if name != self.current_group:
             self.current_group = name
-            self.list.invalidate_filter()
+            self.filter.changed(Gtk.FilterChange.DIFFERENT)
             self._sync_empty()
         btn = self.tab_buttons.get(name)
         if btn and not btn.get_active():
             btn.set_active(True)
-        row = self._first_visible_row()
-        if row and self.get_visible():
-            self.list.select_row(row)
-            row.grab_focus()
-
-    def _first_visible_row(self):
-        i = 0
-        while row := self.list.get_row_at_index(i):
-            if self.current_group is None or row.item.group == self.current_group:
-                return row
-            i += 1
-        return None
-
-    def _insert_row(self, item, index):
-        row = ClipRow(self, item)
-        self.rows[item.id] = row
-        self.list.insert(row, index)
+        if self.get_visible():
+            self._select(0)
 
     def _sync_empty(self):
-        has_items = self._first_visible_row() is not None
+        has_items = self.filtered.get_n_items() > 0
         self.empty.set_label(EMPTY_TEXT if self.current_group is None else EMPTY_GROUP_TEXT)
         self.stack.set_visible_child_name("list" if has_items else "empty")
         self.clear_btn.set_sensitive(any(not i.pinned for i in self.store.items))
 
     # -- thumbnails: decoded once, off the main thread ------------------------
-    def load_texture(self, sha, picture):
+    def load_texture(self, sha, picture, wanted=lambda: True):
+        """Show the thumbnail for `sha` in `picture`; `wanted()` says if the (recycled)
+        picture still shows that image once decoding finishes."""
         texture = self.textures.get(sha)
         if texture:
             _show_thumb(picture, texture)
@@ -423,7 +551,8 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         def done(tex):
             if tex:
                 self.textures[sha] = tex
-                _show_thumb(picture, tex)
+                if wanted():
+                    _show_thumb(picture, tex)
             return GLib.SOURCE_REMOVE
 
         threading.Thread(target=work, daemon=True).start()

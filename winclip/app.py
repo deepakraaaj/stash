@@ -108,8 +108,9 @@ class WinClipApp(Adw.Application):
         self._settings_monitor.connect("changed", self._on_settings_file_changed)
         GLib.timeout_add_seconds(PRUNE_INTERVAL_S, self._prune)
         self.window = ClipboardWindow(self)
-        # Realize (surface, CSS, fonts) while idle so the first Toggle is as fast as later ones.
-        GLib.idle_add(lambda: self.window.realize() or GLib.SOURCE_REMOVE)
+        # Realize (surface, CSS) and warm GPU/font/icon caches while idle, so the first
+        # Toggle is closer to later ones.
+        GLib.idle_add(lambda: self.window.realize() or self.window.warm_up() or GLib.SOURCE_REMOVE)
         self.backend = backends.create(self)
         self.backend.start()
 

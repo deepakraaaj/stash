@@ -22,12 +22,13 @@ window.winclip {
   font-size: 1.05em;
 }
 
-list.clips {
+gridview.clips {
   background: transparent;
+  color: inherit;
   padding: 2px 10px 10px 10px;
 }
 
-list.clips > row.clip {
+gridview.clips > child {
   margin-top: 6px;
   padding: 10px 6px 10px 12px;
   border-radius: 6px;
@@ -35,27 +36,27 @@ list.clips > row.clip {
   border: 1px solid alpha(currentColor, 0.08);
 }
 
-list.clips > row.clip:hover {
+gridview.clips > child:hover {
   background-color: mix(var(--card-bg-color), currentColor, 0.05);
 }
 
-list.clips > row.clip:selected {
+gridview.clips > child:selected {
   background-color: var(--card-bg-color);
   border-color: var(--accent-bg-color);
   color: inherit;
 }
 
-list.clips > row.clip:focus-visible {
+gridview.clips > child:focus-visible {
   outline-color: var(--accent-color);
 }
 
-row.clip button.more {
+.clip button.more {
   min-width: 24px;
   min-height: 24px;
   padding: 0 4px;
 }
 
-row.clip .pin-indicator {
+.clip .pin-indicator {
   margin-top: 4px;
   opacity: 0.7;
 }
@@ -87,7 +88,7 @@ row.clip .pin-indicator {
   color: var(--accent-fg-color);
 }
 
-row.clip .group-chip {
+.clip .group-chip {
   font-size: 0.8em;
   opacity: 0.6;
 }

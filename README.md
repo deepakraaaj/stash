@@ -8,7 +8,8 @@
 
 ## Features
 
-- **Instant popup**: opens in about 10–20 ms, right at your mouse pointer
+- **Instant popup**: on screen about 25 ms after you press the shortcut, right at your mouse pointer, even with thousands of items in the history
+- **Instant paste**: the item lands in your app about 7 ms after you pick it
 - **Pastes for you**: choose an item and it's typed into the window you were in. No extra <kbd>Ctrl</kbd>+<kbd>V</kbd>
 - **Text and images**: screenshots and copied images get thumbnails
 - **Pin favourites**: pinned items survive *Clear all*, restarts and auto-delete

@@ -23,7 +23,9 @@ const IMAGE_MIME = 'image/png';
 
 const DEBOUNCE_MS = 50;
 const FOCUS_WAIT_MS = 400;
-const SETTLE_MS = 30;
+// Keys go out on the next main-loop turn after focus returns: measured 60/60 correct pastes
+// with no extra delay (Wayland delivers the new selection before the key events).
+const SETTLE_MS = 0;
 const FALLBACK_WIDTH = 360;
 const FALLBACK_HEIGHT = 460;
 
