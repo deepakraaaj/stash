@@ -92,6 +92,9 @@ fi
 #    inside whatever launched this script (e.g. an editor's sandbox, which GNOME would then
 #    treat as the owner of WinClip's windows).
 "$BIN" quit >/dev/null 2>&1 || true
+# Old standalone Settings windows would keep the Settings name and receive every "open
+# Settings" request; close them so the new daemon hosts Settings. (Settings save instantly.)
+pkill -f '^(/usr/bin/)?python3 -m winclip settings$' 2>/dev/null || true
 dbus_call() { gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
                 --method "org.freedesktop.DBus.$1" "${@:2}"; }
 for _ in $(seq 30); do
