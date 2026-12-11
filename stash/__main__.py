@@ -1,8 +1,8 @@
 """python3 -m stash [daemon|toggle|settings|quit]"""
 import sys
 
-APP_ID = "com.kritilabs.Stash"
-OBJECT_PATH = "/com/kritilabs/Stash"
+APP_ID = "io.github.deepakraaaj.Stash"
+OBJECT_PATH = "/io/github/deepakraaaj/Stash"
 
 
 def _call(iface, method, args, autostart):

@@ -12,11 +12,11 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const APP_ID = 'com.kritilabs.Stash';
-const DAEMON_NAME = 'com.kritilabs.Stash';
-const DAEMON_PATH = '/com/kritilabs/Stash';
-const DAEMON_IFACE = 'com.kritilabs.Stash';
-const SHELL_PATH = '/com/kritilabs/Stash/Shell';
+const APP_ID = 'io.github.deepakraaaj.Stash';
+const DAEMON_NAME = 'io.github.deepakraaaj.Stash';
+const DAEMON_PATH = '/io/github/deepakraaaj/Stash';
+const DAEMON_IFACE = 'io.github.deepakraaaj.Stash';
+const SHELL_PATH = '/io/github/deepakraaaj/Stash/Shell';
 
 const PASSWORD_HINT_MIME = 'x-kde-passwordManagerHint';
 const IMAGE_MIME = 'image/png';
@@ -36,7 +36,7 @@ const TERMINAL_CLASSES = [
 
 const ShellIface = `
 <node>
-  <interface name="com.kritilabs.Stash.Shell">
+  <interface name="io.github.deepakraaaj.Stash.Shell">
     <method name="PasteText">
       <arg type="s" direction="in" name="text"/>
     </method>

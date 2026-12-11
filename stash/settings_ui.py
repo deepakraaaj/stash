@@ -11,8 +11,8 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from . import settings  # noqa: E402
 
-APP_ID = "com.kritilabs.Stash.Settings"
-DAEMON_ID = "com.kritilabs.Stash"
+APP_ID = "io.github.deepakraaaj.Stash.Settings"
+DAEMON_ID = "io.github.deepakraaaj.Stash"
 
 MAX_ITEMS_LABELS = ["10", "25", "50", "100", "500", "Unlimited"]
 AUTO_DELETE_LABELS = ["Never", "After 1 hour", "After 1 day", "After 7 days", "After 30 days"]
@@ -127,7 +127,7 @@ class SettingsWindow(Adw.ApplicationWindow):
             if callback:
                 callback(reply)
 
-        bus.call(DAEMON_ID, "/com/kritilabs/Stash", DAEMON_ID, method, args, None,
+        bus.call(DAEMON_ID, "/io/github/deepakraaaj/Stash", DAEMON_ID, method, args, None,
                  Gio.DBusCallFlags.NONE, 2000, None, done)
 
     def refresh(self):
@@ -174,7 +174,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         if response != "clear":
             return
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-        bus.call(DAEMON_ID, "/com/kritilabs/Stash", "org.gtk.Actions", "Activate",
+        bus.call(DAEMON_ID, "/io/github/deepakraaaj/Stash", "org.gtk.Actions", "Activate",
                  GLib.Variant("(sava{sv})", ("clear", [], {})), None,
                  Gio.DBusCallFlags.NONE, 2000, None, self._on_cleared)
 

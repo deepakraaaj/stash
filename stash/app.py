@@ -11,14 +11,14 @@ import time  # noqa: E402
 from . import backends, settings  # noqa: E402
 from .store import Store  # noqa: E402
 
-APP_ID = "com.kritilabs.Stash"
-OBJECT_PATH = "/com/kritilabs/Stash"
+APP_ID = "io.github.deepakraaaj.Stash"
+OBJECT_PATH = "/io/github/deepakraaaj/Stash"
 SAVE_DELAY_MS = 400
 PRUNE_INTERVAL_S = 60
 
 INTROSPECTION = """
 <node>
-  <interface name="com.kritilabs.Stash">
+  <interface name="io.github.deepakraaaj.Stash">
     <method name="Toggle"/>
     <method name="AddText"><arg type="s" name="text" direction="in"/></method>
     <method name="AddImage">
@@ -115,7 +115,7 @@ class StashApp(Adw.Application):
         # Host the Settings window here: no new process, GTK already warm -> opens instantly.
         self._host_settings()
         # If an older standalone Settings window held the name, take over once it closes.
-        Gio.bus_watch_name(Gio.BusType.SESSION, "com.kritilabs.Stash.Settings",
+        Gio.bus_watch_name(Gio.BusType.SESSION, "io.github.deepakraaaj.Stash.Settings",
                            Gio.BusNameWatcherFlags.NONE, None,
                            lambda *_: self.settings_app.get_is_remote() and self._host_settings())
         self.backend = backends.create(self)

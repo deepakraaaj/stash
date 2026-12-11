@@ -10,7 +10,7 @@ Also must work (best-effort) on X11 sessions and wlroots/KDE Wayland.
 ```
 stash/                      Python package (the app; runs as a resident daemon)
   __main__.py                 `python3 -m stash [daemon|toggle|quit]` (default: daemon)
-  app.py                      Adw.Application id com.kritilabs.Stash, D-Bus service, backend selection
+  app.py                      Adw.Application id io.github.deepakraaaj.Stash, D-Bus service, backend selection
   store.py                    history model + persistence
   ui.py                       the popup window (Windows 11 look)
   style.css
@@ -18,7 +18,7 @@ stash/                      Python package (the app; runs as a resident daemon)
   backends/gnome.py           talks to the GNOME extension over D-Bus
   backends/wlroots.py         wl-paste --watch + wtype/ydotool
   backends/x11.py             Gdk clipboard "changed" + xdotool
-gnome-extension/stash@kritilabs.com/
+gnome-extension/stash@deepakraaaj.github.io/
   metadata.json  extension.js  schemas/org.gnome.shell.extensions.stash.gschema.xml
 bin/stash                   launcher script
 install.sh  uninstall.sh  README.md
@@ -26,20 +26,20 @@ install.sh  uninstall.sh  README.md
 
 ## D-Bus contract (session bus)
 
-### Daemon (Python) — owns `com.kritilabs.Stash`, object `/com/kritilabs/Stash`
-Interface `com.kritilabs.Stash` (register in `do_dbus_register`, alongside Gtk's own interfaces):
+### Daemon (Python) — owns `io.github.deepakraaaj.Stash`, object `/io/github/deepakraaaj/Stash`
+Interface `io.github.deepakraaaj.Stash` (register in `do_dbus_register`, alongside Gtk's own interfaces):
 | Method | Args | Meaning |
 |---|---|---|
 | `Toggle()` | – | show popup if hidden, hide if shown |
 | `AddText(s text)` | – | new clipboard text was copied |
 | `AddImage(ay data, s mime)` | – | new clipboard image (data is PNG bytes, mime `image/png`) |
 
-The daemon is D-Bus-activatable: `~/.local/share/dbus-1/services/com.kritilabs.Stash.service`
+The daemon is D-Bus-activatable: `~/.local/share/dbus-1/services/io.github.deepakraaaj.Stash.service`
 (Exec = launcher), so calling it when not running starts it.
 
 ### GNOME extension — exports on the session bus (via `Gio.DBusExportedObject`, inside gnome-shell's
-connection, i.e. reachable at bus name `org.gnome.Shell`) object `/com/kritilabs/Stash/Shell`
-Interface `com.kritilabs.Stash.Shell`:
+connection, i.e. reachable at bus name `org.gnome.Shell`) object `/io/github/deepakraaaj/Stash/Shell`
+Interface `io.github.deepakraaaj.Stash.Shell`:
 | Method | Args | Meaning |
 |---|---|---|
 | `PasteText(s text)` | – | put text on CLIPBOARD, wait for the Stash window to lose focus / close (max 400 ms), then synthesize paste in the now-focused window |
@@ -61,7 +61,7 @@ Paste keystroke: Ctrl+V, except Ctrl+Shift+V when focused window's wm_class look
 - Keyboard: popup opens with the newest item selected; Up/Down move, Enter pastes, Delete removes,
   P toggles pin, Esc closes. Closes on focus loss. Click on card pastes.
 - Empty state: centered "You'll see your clipboard history here once you've copied something."
-- Positioning: on GNOME the extension moves the window (wm_class / app id `com.kritilabs.Stash`) when it
+- Positioning: on GNOME the extension moves the window (wm_class / app id `io.github.deepakraaaj.Stash`) when it
   appears so its top-left sits at the pointer, clamped inside the monitor work area. Elsewhere: whatever the WM does.
 
 ## Keybinding

@@ -5,7 +5,7 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 APP_DIR="$HOME/.local/lib/stash"
 BIN="$HOME/.local/bin/stash"
-EXT_UUID="stash@kritilabs.com"
+EXT_UUID="stash@deepakraaaj.github.io"
 EXT_DIR="$HOME/.local/share/gnome-shell/extensions/$EXT_UUID"
 
 # 1. Dependencies
@@ -17,31 +17,36 @@ if ! python3 -c "import gi; gi.require_version('Gtk','4.0'); gi.require_version(
   exit 1
 fi
 
-# 1b. Upgrade from the old "WinClip" name: stop it, remove its files, keep your history/settings.
-if [[ -e "$HOME/.local/lib/winclip" || -e "$HOME/.local/share/gnome-shell/extensions/winclip@kritilabs.com" ]]; then
-  "$HOME/.local/bin/winclip" quit >/dev/null 2>&1 || true
-  pkill -f '^(/usr/bin/)?python3 -m winclip( |$)' 2>/dev/null || true
+# 1b. Remove an install under an older name: stop it, remove its files, keep your history/settings.
+remove_old_install() {  # <extension uuid> <D-Bus name> <command/module name>
+  local uuid="$1" name="$2" cmd="$3"
+  [[ -e "$HOME/.local/share/gnome-shell/extensions/$uuid" || -e "$HOME/.local/share/dbus-1/services/$name.service" ]] || return 0
+  "$HOME/.local/bin/$cmd" quit >/dev/null 2>&1 || true
+  pkill -f "^(/usr/bin/)?python3 -m $cmd( |\$)" 2>/dev/null || true
   for _ in $(seq 30); do
     gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
-      --method org.freedesktop.DBus.NameHasOwner com.kritilabs.WinClip 2>/dev/null | grep -q true || break
+      --method org.freedesktop.DBus.NameHasOwner "$name" 2>/dev/null | grep -q true || break
     sleep 0.1
   done
-  gnome-extensions disable winclip@kritilabs.com 2>/dev/null || true
-  python3 - <<'PY' 2>/dev/null || true
-import ast, subprocess
+  gnome-extensions disable "$uuid" 2>/dev/null || true
+  OLD_UUID="$uuid" python3 - <<'PY' 2>/dev/null || true
+import ast, os, subprocess
 key = ["org.gnome.shell", "enabled-extensions"]
 cur = subprocess.run(["gsettings", "get", *key], capture_output=True, text=True).stdout
 exts = ast.literal_eval(cur.replace("@as ", "").strip() or "[]")
-if "winclip@kritilabs.com" in exts:
-    subprocess.run(["gsettings", "set", *key, str([e for e in exts if e != "winclip@kritilabs.com"])])
+if os.environ["OLD_UUID"] in exts:
+    subprocess.run(["gsettings", "set", *key, str([e for e in exts if e != os.environ["OLD_UUID"]])])
 PY
-  rm -rf "$HOME/.local/lib/winclip" "$HOME/.local/share/gnome-shell/extensions/winclip@kritilabs.com"
-  rm -f "$HOME/.local/bin/winclip" \
-        "$HOME/.local/share/dbus-1/services/com.kritilabs.WinClip.service" \
-        "$HOME/.local/share/dbus-1/services/com.kritilabs.WinClip.Settings.service" \
-        "$HOME/.config/autostart/com.kritilabs.WinClip.desktop" \
-        "$HOME/.local/share/applications/com.kritilabs.WinClip.Settings.desktop"
-fi
+  rm -rf "$HOME/.local/lib/${cmd:?}"
+  rm -rf "$HOME/.local/share/gnome-shell/extensions/${uuid:?}"
+  rm -f "$HOME/.local/bin/${cmd:?}"
+  rm -f "$HOME/.local/share/dbus-1/services/${name:?}.service"
+  rm -f "$HOME/.local/share/dbus-1/services/${name:?}.Settings.service"
+  rm -f "$HOME/.config/autostart/${name:?}.desktop"
+  rm -f "$HOME/.local/share/applications/${name:?}.Settings.desktop"
+}
+remove_old_install winclip@kritilabs.com com.kritilabs.WinClip winclip
+remove_old_install stash@kritilabs.com com.kritilabs.Stash stash
 for d in "$HOME/.local/share" "$HOME/.config"; do
   if [[ -d "$d/winclip" && ! -e "$d/stash" ]]; then mv "$d/winclip" "$d/stash"; fi
 done
@@ -56,12 +61,12 @@ ln -sf "$APP_DIR/bin/stash" "$BIN"
 
 # 3. D-Bus activation (starts the daemon on first use) + autostart at login (first popup is instant)
 mkdir -p "$HOME/.local/share/dbus-1/services" "$HOME/.config/autostart"
-cat > "$HOME/.local/share/dbus-1/services/com.kritilabs.Stash.service" <<EOF
+cat > "$HOME/.local/share/dbus-1/services/io.github.deepakraaaj.Stash.service" <<EOF
 [D-BUS Service]
-Name=com.kritilabs.Stash
+Name=io.github.deepakraaaj.Stash
 Exec=$BIN daemon
 EOF
-cat > "$HOME/.config/autostart/com.kritilabs.Stash.desktop" <<EOF
+cat > "$HOME/.config/autostart/io.github.deepakraaaj.Stash.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Stash
@@ -73,12 +78,12 @@ EOF
 
 # Settings entry in the app grid / launcher
 mkdir -p "$HOME/.local/share/applications"
-cat > "$HOME/.local/share/dbus-1/services/com.kritilabs.Stash.Settings.service" <<EOF
+cat > "$HOME/.local/share/dbus-1/services/io.github.deepakraaaj.Stash.Settings.service" <<EOF
 [D-BUS Service]
-Name=com.kritilabs.Stash.Settings
+Name=io.github.deepakraaaj.Stash.Settings
 Exec=$BIN daemon
 EOF
-cat > "$HOME/.local/share/applications/com.kritilabs.Stash.Settings.desktop" <<EOF
+cat > "$HOME/.local/share/applications/io.github.deepakraaaj.Stash.Settings.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Stash Settings
@@ -108,8 +113,8 @@ import ast, subprocess
 key = ["org.gnome.shell", "enabled-extensions"]
 cur = subprocess.run(["gsettings", "get", *key], capture_output=True, text=True).stdout
 exts = ast.literal_eval(cur.replace("@as ", "").strip() or "[]")
-if "stash@kritilabs.com" not in exts:
-    subprocess.run(["gsettings", "set", *key, str(exts + ["stash@kritilabs.com"])], check=True)
+if "stash@deepakraaaj.github.io" not in exts:
+    subprocess.run(["gsettings", "set", *key, str(exts + ["stash@deepakraaaj.github.io"])], check=True)
 PY
   gsettings set org.gnome.shell disable-user-extensions false
   # Free Super+V from GNOME's notification tray (Super+M still opens it).
@@ -127,11 +132,11 @@ pkill -f '^(/usr/bin/)?python3 -m stash settings$' 2>/dev/null || true
 dbus_call() { gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
                 --method "org.freedesktop.DBus.$1" "${@:2}"; }
 for _ in $(seq 30); do
-  dbus_call NameHasOwner com.kritilabs.Stash 2>/dev/null | grep -q true || break
+  dbus_call NameHasOwner io.github.deepakraaaj.Stash 2>/dev/null | grep -q true || break
   sleep 0.1
 done
 dbus_call ReloadConfig >/dev/null 2>&1 || true
-dbus_call StartServiceByName com.kritilabs.Stash 0 >/dev/null
+dbus_call StartServiceByName io.github.deepakraaaj.Stash 0 >/dev/null
 
 echo "Stash installed."
 if [[ "$DESKTOP" == *GNOME* ]]; then

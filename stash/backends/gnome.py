@@ -24,7 +24,7 @@ class GnomeBackend:
                 GLib.Variant.new_from_bytes(GLib.VariantType("ay"), GLib.Bytes.new(data), True),
                 GLib.Variant("s", "image/png"))
         self.app.get_dbus_connection().call(
-            "org.gnome.Shell", "/com/kritilabs/Stash/Shell", "com.kritilabs.Stash.Shell",
+            "org.gnome.Shell", "/io/github/deepakraaaj/Stash/Shell", "io.github.deepakraaaj.Stash.Shell",
             method, args, None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None, self._done)
 
     def _done(self, conn, result):

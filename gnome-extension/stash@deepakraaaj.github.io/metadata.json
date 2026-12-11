@@ -1,5 +1,5 @@
 {
-  "uuid": "stash@kritilabs.com",
+  "uuid": "stash@deepakraaaj.github.io",
   "name": "Stash",
   "description": "Windows-style (Super+V) clipboard history. Watches the clipboard, binds the shortcut, positions the Stash popup at the pointer and pastes the chosen item. Requires the Stash daemon.",
   "shell-version": ["48", "49", "50"],

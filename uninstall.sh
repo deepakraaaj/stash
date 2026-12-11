@@ -2,7 +2,7 @@
 # Stash uninstaller. Pass --purge to also delete your saved clipboard history.
 set -uo pipefail
 
-EXT_UUID="stash@kritilabs.com"
+EXT_UUID="stash@deepakraaaj.github.io"
 "$HOME/.local/bin/stash" quit >/dev/null 2>&1 || true
 
 if command -v gnome-extensions >/dev/null; then
@@ -13,10 +13,10 @@ fi
 
 rm -rf "$HOME/.local/lib/stash"
 rm -f "$HOME/.local/bin/stash" \
-      "$HOME/.local/share/dbus-1/services/com.kritilabs.Stash.service" \
-      "$HOME/.local/share/dbus-1/services/com.kritilabs.Stash.Settings.service" \
-      "$HOME/.config/autostart/com.kritilabs.Stash.desktop" \
-      "$HOME/.local/share/applications/com.kritilabs.Stash.Settings.desktop"
+      "$HOME/.local/share/dbus-1/services/io.github.deepakraaaj.Stash.service" \
+      "$HOME/.local/share/dbus-1/services/io.github.deepakraaaj.Stash.Settings.service" \
+      "$HOME/.config/autostart/io.github.deepakraaaj.Stash.desktop" \
+      "$HOME/.local/share/applications/io.github.deepakraaaj.Stash.Settings.desktop"
 
 [[ "${1:-}" == --purge ]] && rm -rf "$HOME/.local/share/stash" "$HOME/.config/stash"
 echo "Stash removed."

@@ -119,8 +119,8 @@ Without the auto-paste tool, Stash still puts the item on your clipboard; just p
 **<kbd>Super</kbd>+<kbd>V</kbd> does nothing.** First check that you've logged out and back in since installing; `uptime -s` shows when the system last booted. Then check the extension:
 
 ```bash
-gnome-extensions info stash@kritilabs.com   # should show "State: ACTIVE"
-gnome-extensions enable stash@kritilabs.com
+gnome-extensions info stash@deepakraaaj.github.io   # should show "State: ACTIVE"
+gnome-extensions enable stash@deepakraaaj.github.io
 ```
 
 **Nothing shows up in the history.** Check the background service is running:
