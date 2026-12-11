@@ -6,12 +6,15 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib  # noqa: E402
 
-from . import backends  # noqa: E402
+import time  # noqa: E402
+
+from . import backends, settings  # noqa: E402
 from .store import Store  # noqa: E402
 
 APP_ID = "com.kritilabs.WinClip"
 OBJECT_PATH = "/com/kritilabs/WinClip"
 SAVE_DELAY_MS = 400
+PRUNE_INTERVAL_S = 60
 
 INTROSPECTION = """
 <node>
@@ -54,7 +57,7 @@ class WinClipApp(Adw.Application):
             self.window.toggle()
         elif method == "AddText":
             self.store.add_text(params.get_child_value(0).get_string())
-        elif method == "AddImage":
+        elif method == "AddImage" and self.settings["store_images"]:
             data = params.get_child_value(0).get_data_as_bytes().get_data()
             self.store.add_image(data)
         invocation.return_value(None)
@@ -65,13 +68,29 @@ class WinClipApp(Adw.Application):
         self.hold()
         from .ui import ClipboardWindow  # GTK must be initialised first
 
-        quit_action = Gio.SimpleAction.new("quit", None)
-        quit_action.connect("activate", lambda *a: self.quit())
-        self.add_action(quit_action)
+        for name, callback in (("quit", lambda *a: self.quit()),
+                               ("clear", lambda *a: self.store.clear_unpinned())):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", callback)
+            self.add_action(action)
 
+        self.settings = settings.load()
         self.store = Store()
         self.store.load()
+        self.store.boot_id = settings.current_boot_id()
+        new_boot = self.store.saved_boot_id not in (None, self.store.boot_id)
+        if new_boot and self.settings["clear_on_restart"]:
+            self.store.clear_unpinned()  # like Windows: only pinned items survive a reboot
+        self._apply_settings()
+        if self.store.saved_boot_id != self.store.boot_id:
+            self._save()  # record this boot now, so a later daemon restart doesn't clear again
         self.store.connect(self._on_store_changed)
+
+        # Settings window (separate process) writes the file; pick changes up live.
+        settings_file = Gio.File.new_for_path(settings.settings_path())
+        self._settings_monitor = settings_file.monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None)
+        self._settings_monitor.connect("changed", self._on_settings_file_changed)
+        GLib.timeout_add_seconds(PRUNE_INTERVAL_S, self._prune)
         self.window = ClipboardWindow(self)
         # Realize (surface, CSS, fonts) while idle so the first Toggle is as fast as later ones.
         GLib.idle_add(lambda: self.window.realize() or GLib.SOURCE_REMOVE)
@@ -88,6 +107,23 @@ class WinClipApp(Adw.Application):
         if hasattr(self.backend, "stop"):
             self.backend.stop()
         Adw.Application.do_shutdown(self)
+
+    # -- settings -------------------------------------------------------------
+    def _on_settings_file_changed(self, _monitor, _file, _other, event):
+        if event in (Gio.FileMonitorEvent.CHANGES_DONE_HINT, Gio.FileMonitorEvent.CREATED,
+                     Gio.FileMonitorEvent.RENAMED, Gio.FileMonitorEvent.MOVED_IN):
+            self.settings = settings.load()
+            self._apply_settings()
+
+    def _apply_settings(self):
+        self.store.set_max_unpinned(self.settings["max_items"])
+        self._prune()
+
+    def _prune(self):
+        age = self.settings["auto_delete_after"]
+        if age:
+            self.store.prune_older_than(time.time() - age)
+        return GLib.SOURCE_CONTINUE
 
     # -- persistence (debounced) ----------------------------------------------
     def _on_store_changed(self, *_):

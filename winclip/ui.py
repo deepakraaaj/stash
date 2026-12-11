@@ -1,8 +1,9 @@
 """The popup: built once, shown/hidden on Toggle, rows updated incrementally."""
 import os
+import sys
 import threading
 
-from gi.repository import Gdk, GLib, Gtk, Pango
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 EMPTY_TEXT = "You'll see your clipboard history here once you've copied something."
 PREVIEW_CHARS = 400   # never lay out megabytes of text in a 3-line label
@@ -88,8 +89,12 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         self.clear_btn = Gtk.Button(label="Clear all")
         self.clear_btn.add_css_class("flat")
         self.clear_btn.connect("clicked", lambda *_: self.store.clear_unpinned())
+        settings_btn = Gtk.Button(icon_name="emblem-system-symbolic", tooltip_text="Settings")
+        settings_btn.add_css_class("flat")
+        settings_btn.connect("clicked", self._open_settings)
         header.append(title)
         header.append(self.clear_btn)
+        header.append(settings_btn)
         panel.append(header)
 
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE,
@@ -115,6 +120,10 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         keys.connect("key-pressed", self._on_key)
         self.add_controller(keys)
         self.connect("notify::is-active", self._on_active_changed)
+
+    def _open_settings(self, *_):
+        self.hide()
+        Gio.Subprocess.new([sys.executable, "-m", "winclip", "settings"], Gio.SubprocessFlags.NONE)
 
     # -- show / hide ----------------------------------------------------------
     def toggle(self):

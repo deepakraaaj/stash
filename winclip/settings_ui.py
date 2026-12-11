@@ -1,0 +1,110 @@
+"""WinClip Settings window. Runs as its own small app (separate id, so the GNOME extension
+doesn't treat it as the popup). Every change is saved immediately; the daemon watches the file."""
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+from . import settings  # noqa: E402
+
+APP_ID = "com.kritilabs.WinClip.Settings"
+DAEMON_ID = "com.kritilabs.WinClip"
+
+MAX_ITEMS_LABELS = ["10", "25", "50", "100", "500", "Unlimited"]
+AUTO_DELETE_LABELS = ["Never", "After 1 hour", "After 1 day", "After 7 days", "After 30 days"]
+
+
+class SettingsApp(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID)
+
+    def do_activate(self):
+        win = self.get_active_window() or SettingsWindow(self)
+        win.present()
+
+
+class SettingsWindow(Adw.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="WinClip Settings",
+                         default_width=480, default_height=620)
+        self.values = settings.load()
+
+        page = Adw.PreferencesPage()
+
+        history = Adw.PreferencesGroup(
+            title="History", description="Pinned items are never deleted automatically.")
+        history.add(self._switch(
+            "clear_on_restart", "Clear history on restart",
+            "When the computer restarts, keep only pinned items"))
+        history.add(self._combo(
+            "auto_delete_after", "Auto-delete items", "Remove unpinned items after a while",
+            AUTO_DELETE_LABELS, settings.AUTO_DELETE_CHOICES))
+        history.add(self._combo(
+            "max_items", "Items to keep", "Oldest unpinned items are removed beyond this",
+            MAX_ITEMS_LABELS, settings.MAX_ITEMS_CHOICES))
+        page.add(history)
+
+        content = Adw.PreferencesGroup(title="What to save")
+        content.add(self._switch(
+            "store_images", "Save images", "Keep copied images and screenshots in the history"))
+        page.add(content)
+
+        data = Adw.PreferencesGroup(title="Data")
+        clear = Adw.ButtonRow(title="Clear history now")
+        clear.add_css_class("destructive-action")
+        clear.connect("activated", self._on_clear)
+        data.add(clear)
+        page.add(data)
+
+        about = Adw.PreferencesGroup()
+        about.add(Adw.ActionRow(title="Open clipboard history", subtitle="Super + V"))
+        page.add(about)
+
+        self.toasts = Adw.ToastOverlay(child=page)
+        view = Adw.ToolbarView(content=self.toasts)
+        view.add_top_bar(Adw.HeaderBar())
+        self.set_content(view)
+
+    def _switch(self, key, title, subtitle):
+        row = Adw.SwitchRow(title=title, subtitle=subtitle, active=self.values[key])
+        row.connect("notify::active", lambda r, _p: self._set(key, r.get_active()))
+        return row
+
+    def _combo(self, key, title, subtitle, labels, choices):
+        row = Adw.ComboRow(title=title, subtitle=subtitle, model=Gtk.StringList.new(labels))
+        value = self.values[key]
+        row.set_selected(choices.index(value) if value in choices else 0)
+        row.connect("notify::selected", lambda r, _p: self._set(key, choices[r.get_selected()]))
+        return row
+
+    def _set(self, key, value):
+        self.values[key] = value
+        try:
+            settings.save(self.values)
+        except OSError as e:
+            self.toasts.add_toast(Adw.Toast(title=f"Could not save settings: {e.strerror}"))
+
+    def _on_clear(self, _row):
+        dialog = Adw.AlertDialog(heading="Clear clipboard history?",
+                                 body="All unpinned items will be deleted. Pinned items are kept.")
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("clear", "Clear")
+        dialog.set_response_appearance("clear", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.connect("response", self._on_clear_response)
+        dialog.present(self)
+
+    def _on_clear_response(self, _dialog, response):
+        if response != "clear":
+            return
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        bus.call(DAEMON_ID, "/com/kritilabs/WinClip", "org.gtk.Actions", "Activate",
+                 GLib.Variant("(sava{sv})", ("clear", [], {})), None,
+                 Gio.DBusCallFlags.NONE, 2000, None, self._on_cleared)
+
+    def _on_cleared(self, bus, result):
+        try:
+            bus.call_finish(result)
+            self.toasts.add_toast(Adw.Toast(title="History cleared"))
+        except GLib.Error:
+            self.toasts.add_toast(Adw.Toast(title="WinClip isn't running"))

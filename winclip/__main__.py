@@ -1,4 +1,4 @@
-"""python3 -m winclip [daemon|toggle|quit]"""
+"""python3 -m winclip [daemon|toggle|settings|quit]"""
 import sys
 
 APP_ID = "com.kritilabs.WinClip"
@@ -26,10 +26,13 @@ def main(argv):
         from gi.repository import GLib
         return _call("org.gtk.Actions", "Activate",
                      GLib.Variant("(sava{sv})", ("quit", [], {})), autostart=False)
+    if cmd == "settings":
+        from .settings_ui import SettingsApp
+        return SettingsApp().run(argv[:1])
     if cmd == "daemon":
         from .app import WinClipApp
         return WinClipApp().run(argv[:1])
-    print("usage: winclip [daemon|toggle|quit]", file=sys.stderr)
+    print("usage: winclip [daemon|toggle|settings|quit]", file=sys.stderr)
     return 2
 
 

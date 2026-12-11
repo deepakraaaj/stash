@@ -14,7 +14,8 @@ fi
 rm -rf "$HOME/.local/lib/winclip"
 rm -f "$HOME/.local/bin/winclip" \
       "$HOME/.local/share/dbus-1/services/com.kritilabs.WinClip.service" \
-      "$HOME/.config/autostart/com.kritilabs.WinClip.desktop"
+      "$HOME/.config/autostart/com.kritilabs.WinClip.desktop" \
+      "$HOME/.local/share/applications/com.kritilabs.WinClip.Settings.desktop"
 
-[[ "${1:-}" == --purge ]] && rm -rf "$HOME/.local/share/winclip"
+[[ "${1:-}" == --purge ]] && rm -rf "$HOME/.local/share/winclip" "$HOME/.config/winclip"
 echo "WinClip removed."

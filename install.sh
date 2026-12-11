@@ -42,6 +42,20 @@ NoDisplay=true
 X-GNOME-Autostart-enabled=true
 EOF
 
+# Settings entry in the app grid / launcher
+mkdir -p "$HOME/.local/share/applications"
+cat > "$HOME/.local/share/applications/com.kritilabs.WinClip.Settings.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=WinClip Settings
+Comment=Clipboard history settings
+Exec=$BIN settings
+Icon=edit-paste
+Categories=Utility;Settings;
+Keywords=clipboard;history;paste;
+StartupNotify=true
+EOF
+
 # 4. Desktop integration
 SESSION="${XDG_SESSION_TYPE:-}"
 DESKTOP="${XDG_CURRENT_DESKTOP:-}"

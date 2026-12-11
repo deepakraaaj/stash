@@ -11,7 +11,9 @@
 - **Instant popup**: opens in about 10–20 ms, right at your mouse pointer
 - **Pastes for you**: choose an item and it's typed into the window you were in. No extra <kbd>Ctrl</kbd>+<kbd>V</kbd>
 - **Text and images**: screenshots and copied images get thumbnails
-- **Pin favourites**: pinned items survive *Clear all* and never drop off the list
+- **Pin favourites**: pinned items survive *Clear all*, restarts and auto-delete
+- **Like Windows, history resets on restart**: only pinned items are kept (you can turn this off)
+- **Settings**: choose auto-delete time, how many items to keep (or unlimited), and whether to save images
 - **Keyboard friendly**: works without ever touching the mouse
 - **Terminal-aware**: pastes with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> in terminals
 - **Private**: skips items password managers mark as secret, and stores history only on your machine, readable only by you
@@ -59,7 +61,25 @@ The installer works per user and needs no `sudo`. It:
 
 Use the **⋯** button on an item to pin or delete it with the mouse. **Clear all** removes everything except pinned items.
 
-WinClip keeps the 25 most recent items, plus any number of pinned ones. Copying something that's already in the list moves it to the top instead of adding a duplicate.
+By default WinClip keeps the 25 most recent items, plus any number of pinned ones. Copying something that's already in the list moves it to the top instead of adding a duplicate.
+
+## Settings
+
+Open **WinClip Settings** from your app list, click ⚙ in the popup, or run `winclip settings`. Changes apply immediately.
+
+<p align="center">
+  <img src="docs/settings.png" alt="WinClip Settings window" width="400">
+</p>
+
+| Setting | Options | Default |
+|---|---|---|
+| Clear history on restart | on / off. When on, only pinned items survive a reboot | on |
+| Auto-delete items | never, 1 hour, 1 day, 7 days, 30 days | never |
+| Items to keep | 10, 25, 50, 100, 500, unlimited | 25 |
+| Save images | on / off | on |
+| Clear history now | deletes all unpinned items | — |
+
+Pinned items are never deleted automatically. Settings are stored in `~/.config/winclip/settings.json`.
 
 ## Other desktops
 
@@ -97,7 +117,7 @@ journalctl --user -b | grep -i winclip
 
 ```bash
 ./uninstall.sh            # removes WinClip, keeps your history
-./uninstall.sh --purge    # also deletes your saved history
+./uninstall.sh --purge    # also deletes your saved history and settings
 ```
 
 This restores the original <kbd>Super</kbd>+<kbd>V</kbd> notification tray shortcut.
@@ -133,6 +153,7 @@ uninstall.sh
 ```bash
 winclip           # run the background service (started automatically at login)
 winclip toggle    # show / hide the popup
+winclip settings  # open the settings window
 winclip quit      # stop the service
 ```
 

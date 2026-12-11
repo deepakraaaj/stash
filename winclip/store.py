@@ -36,6 +36,9 @@ class Store:
     def __init__(self, data_dir=None):
         self.data_dir = data_dir or default_data_dir()
         self.items = []
+        self.max_unpinned = MAX_UNPINNED   # 0 = unlimited
+        self.boot_id = None                # written to disk; see saved_boot_id
+        self.saved_boot_id = None          # boot id found in history.json on load
         self._listeners = []
         self._unsaved_images = {}   # sha -> PNG bytes not yet written to disk
 
@@ -67,6 +70,7 @@ class Store:
     def _add(self, kind, sha, text=""):
         existing = next((i for i in self.items if i.kind == kind and i.sha == sha), None)
         if existing:
+            existing.created = time.time()  # re-copied: counts as new for auto-delete
             if self.items[0] is not existing:
                 self.items.remove(existing)
                 self.items.insert(0, existing)
@@ -75,10 +79,22 @@ class Store:
         item = Item(uuid.uuid4().hex, kind, sha, text, False, time.time())
         self.items.insert(0, item)
         self._emit("insert", item, 0)
-        unpinned = [i for i in self.items if not i.pinned]
-        for old in unpinned[MAX_UNPINNED:]:
-            self._remove(old)
+        self._enforce_cap()
         return item
+
+    def _enforce_cap(self):
+        if self.max_unpinned > 0:
+            for old in [i for i in self.items if not i.pinned][self.max_unpinned:]:
+                self._remove(old)
+
+    def set_max_unpinned(self, n):
+        self.max_unpinned = n
+        self._enforce_cap()
+
+    def prune_older_than(self, cutoff):
+        """Remove unpinned items copied before `cutoff` (a time.time() value)."""
+        for item in [i for i in self.items if not i.pinned and i.created < cutoff]:
+            self._remove(item)
 
     def get(self, item_id):
         return next((i for i in self.items if i.id == item_id), None)
@@ -100,8 +116,7 @@ class Store:
             item.pinned = not item.pinned
             self._emit("update", item)
             if not item.pinned:  # unpinning can push us over the cap
-                for old in [i for i in self.items if not i.pinned][MAX_UNPINNED:]:
-                    self._remove(old)
+                self._enforce_cap()
         return item
 
     def clear_unpinned(self):
@@ -129,6 +144,7 @@ class Store:
                 raw = json.load(f)
             self.items = [Item(**d) for d in raw.get("items", [])
                           if d.get("kind") in ("text", "image")]
+            self.saved_boot_id = raw.get("boot_id")
         except (OSError, ValueError, TypeError):
             self.items = []
 
@@ -140,7 +156,8 @@ class Store:
         for sha, data in list(self._unsaved_images.items()):
             _atomic_write(self.image_path(sha), data)
             del self._unsaved_images[sha]
-        payload = json.dumps({"version": 1, "items": [asdict(i) for i in self.items]},
+        payload = json.dumps({"version": 1, "boot_id": self.boot_id,
+                              "items": [asdict(i) for i in self.items]},
                              ensure_ascii=False).encode("utf-8")
         _atomic_write(os.path.join(self.data_dir, "history.json"), payload)
         live = {i.sha + ".png" for i in self.items if i.kind == "image"}
