@@ -166,6 +166,7 @@ On other desktops the app watches the clipboard itself, through `wl-paste` or X1
 stash/              the app: D-Bus service, history store, popup UI, desktop backends
 gnome-extension/      GNOME Shell extension
 tests/                unit tests:  python3 -m unittest discover -s tests
+                      Ubuntu 24.04 check (Docker):  tests/check-ubuntu-24.04.sh
 get.sh                one-line installer (downloads, then runs install.sh)
 install.sh            per-user installer
 uninstall.sh

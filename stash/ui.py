@@ -449,8 +449,13 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         card.unbind()
 
     def _model_pos(self, item_id):
-        pos = self.model.find(item_id)
-        return None if pos == Gtk.INVALID_LIST_POSITION else pos
+        if hasattr(self.model, "find"):  # GTK 4.18+
+            pos = self.model.find(item_id)
+            return None if pos == Gtk.INVALID_LIST_POSITION else pos
+        for pos in range(self.model.get_n_items()):  # older GTK, e.g. Ubuntu 24.04
+            if self.model.get_string(pos) == item_id:
+                return pos
+        return None
 
     def _visible_pos(self, item_id):
         """Position of an item in the (group-filtered) list, or None."""
