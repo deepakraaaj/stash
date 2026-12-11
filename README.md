@@ -12,6 +12,7 @@
 - **Pastes for you**: choose an item and it's typed into the window you were in. No extra <kbd>Ctrl</kbd>+<kbd>V</kbd>
 - **Text and images**: screenshots and copied images get thumbnails
 - **Pin favourites**: pinned items survive *Clear all*, restarts and auto-delete
+- **Groups**: sort pinned items into groups like *Work* or *Code*, shown as tabs. Just drag a card onto a tab
 - **Like Windows, history resets on restart**: only pinned items are kept (you can turn this off)
 - **Settings**: choose auto-delete time, how many items to keep (or unlimited), and whether to save images
 - **Keyboard friendly**: works without ever touching the mouse
@@ -54,12 +55,26 @@ The installer works per user and needs no `sudo`. It:
 |---|---|
 | <kbd>Super</kbd>+<kbd>V</kbd> | Open / close clipboard history |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Move between items |
+| <kbd>←</kbd> <kbd>→</kbd> | Switch group tab |
 | <kbd>Enter</kbd> or click | Paste the selected item |
 | <kbd>P</kbd> | Pin / unpin |
 | <kbd>Delete</kbd> | Remove the item |
 | <kbd>Esc</kbd> or click outside | Close |
 
-Use the **⋯** button on an item to pin or delete it with the mouse. **Clear all** removes everything except pinned items.
+Use the **⋯** button on an item to pin, delete, or add it to a group. **Clear all** removes everything except pinned items.
+
+## Groups
+
+Keep the things you paste often organised: addresses, replies, commands, links.
+
+- **Drag a card onto a group tab** to put it in that group. Grouped items are pinned automatically.
+- **Drag a card onto ＋**, type a name and press <kbd>Enter</kbd> to create a new group with that item in it. You can also click ＋ to make an empty group.
+- Drop a card on **All** to take it out of its group (it stays pinned).
+- Or use **⋯ › Add to group**.
+- Switch tabs with <kbd>←</kbd> <kbd>→</kbd>.
+- Rename or delete groups in Settings. Deleting a group keeps its items pinned.
+
+The tab row only appears once you have a group, or while you're dragging a card.
 
 By default WinClip keeps the 25 most recent items, plus any number of pinned ones. Copying something that's already in the list moves it to the top instead of adding a duplicate.
 
@@ -77,6 +92,7 @@ Open **WinClip Settings** from your app list, click ⚙ in the popup, or run `wi
 | Auto-delete items | never, 1 hour, 1 day, 7 days, 30 days | never |
 | Items to keep | 10, 25, 50, 100, 500, unlimited | 25 |
 | Save images | on / off | on |
+| Groups | add, rename, delete | — |
 | Clear history now | deletes all unpinned items | — |
 
 Pinned items are never deleted automatically. Settings are stored in `~/.config/winclip/settings.json`.

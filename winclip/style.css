@@ -64,3 +64,40 @@ row.clip .pin-indicator {
   padding: 24px;
   opacity: 0.7;
 }
+
+.tabs {
+  padding: 0 10px 4px 10px;
+}
+
+.tabs button.tab:drop(active) {
+  background-color: alpha(var(--accent-bg-color), 0.45);
+  box-shadow: inset 0 0 0 2px var(--accent-bg-color);
+}
+
+.tabs button.tab {
+  padding: 2px 12px;
+  min-height: 26px;
+  border-radius: 999px;
+  font-size: 0.9em;
+  background: alpha(currentColor, 0.07);
+}
+
+.tabs button.tab:checked {
+  background-color: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+}
+
+row.clip .group-chip {
+  font-size: 0.8em;
+  opacity: 0.6;
+}
+
+.item-menu {
+  min-width: 170px;
+}
+
+.item-menu .menu-heading {
+  font-size: 0.85em;
+  opacity: 0.7;
+  margin: 2px 6px 0 6px;
+}

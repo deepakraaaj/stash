@@ -25,6 +25,13 @@ INTROSPECTION = """
       <arg type="ay" name="data" direction="in"/>
       <arg type="s" name="mime" direction="in"/>
     </method>
+    <method name="GetGroups"><arg type="as" name="groups" direction="out"/></method>
+    <method name="AddGroup"><arg type="s" name="name" direction="in"/></method>
+    <method name="RenameGroup">
+      <arg type="s" name="old" direction="in"/>
+      <arg type="s" name="new" direction="in"/>
+    </method>
+    <method name="DeleteGroup"><arg type="s" name="name" direction="in"/></method>
   </interface>
 </node>
 """
@@ -60,6 +67,15 @@ class WinClipApp(Adw.Application):
         elif method == "AddImage" and self.settings["store_images"]:
             data = params.get_child_value(0).get_data_as_bytes().get_data()
             self.store.add_image(data)
+        elif method == "GetGroups":
+            invocation.return_value(GLib.Variant("(as)", (self.store.groups,)))
+            return
+        elif method == "AddGroup":
+            self.store.add_group(params[0])
+        elif method == "RenameGroup":
+            self.store.rename_group(params[0], params[1])
+        elif method == "DeleteGroup":
+            self.store.delete_group(params[0])
         invocation.return_value(None)
 
     # -- lifecycle ------------------------------------------------------------

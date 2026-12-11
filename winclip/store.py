@@ -3,7 +3,8 @@
 Items are kept newest-first. Listeners are called as listener(event, item, index):
   "insert" (item, index)  - item added, or moved to `index` (re-copy)
   "remove" (item, None)
-  "update" (item, None)   - pinned flag changed
+  "update" (item, None)   - pinned flag or group changed
+  "groups" (None, rename) - the list of groups changed; rename = (old, new) or None
 """
 import hashlib
 import json
@@ -30,12 +31,14 @@ class Item:
     text: str = ""
     pinned: bool = False
     created: float = 0.0
+    group: str = ""    # name of the group (only pinned items have one)
 
 
 class Store:
     def __init__(self, data_dir=None):
         self.data_dir = data_dir or default_data_dir()
         self.items = []
+        self.groups = []                   # group names, in display order
         self.max_unpinned = MAX_UNPINNED   # 0 = unlimited
         self.boot_id = None                # written to disk; see saved_boot_id
         self.saved_boot_id = None          # boot id found in history.json on load
@@ -114,6 +117,8 @@ class Store:
         item = self.get(item_id)
         if item:
             item.pinned = not item.pinned
+            if not item.pinned:
+                item.group = ""   # groups hold pinned items only
             self._emit("update", item)
             if not item.pinned:  # unpinning can push us over the cap
                 self._enforce_cap()
@@ -122,6 +127,50 @@ class Store:
     def clear_unpinned(self):
         for item in [i for i in self.items if not i.pinned]:
             self._remove(item)
+
+    # -- groups ---------------------------------------------------------------
+    def add_group(self, name):
+        """Create a group; returns its name, or None if empty or it already exists."""
+        name = (name or "").strip()
+        if not name or name in self.groups:
+            return None
+        self.groups.append(name)
+        self._emit("groups", None)
+        return name
+
+    def rename_group(self, old, new):
+        new = (new or "").strip()
+        if old not in self.groups or not new or (new != old and new in self.groups):
+            return False
+        self.groups[self.groups.index(old)] = new
+        for item in self.items:
+            if item.group == old:
+                item.group = new
+                self._emit("update", item)
+        self._emit("groups", None, (old, new))
+        return True
+
+    def delete_group(self, name):
+        """Remove a group; its items stay pinned, just ungrouped."""
+        if name not in self.groups:
+            return
+        self.groups.remove(name)
+        for item in self.items:
+            if item.group == name:
+                item.group = ""
+                self._emit("update", item)
+        self._emit("groups", None)
+
+    def set_group(self, item_id, name):
+        """Put an item in a group ("" = no group). Grouping an item pins it."""
+        item = self.get(item_id)
+        if not item or (name and name not in self.groups):
+            return None
+        item.group = name
+        if name:
+            item.pinned = True
+        self._emit("update", item)
+        return item
 
     # -- images ---------------------------------------------------------------
     def image_path(self, sha):
@@ -145,8 +194,13 @@ class Store:
             self.items = [Item(**d) for d in raw.get("items", [])
                           if d.get("kind") in ("text", "image")]
             self.saved_boot_id = raw.get("boot_id")
+            self.groups = [g for g in raw.get("groups", []) if isinstance(g, str) and g]
+            for item in self.items:
+                if item.group not in self.groups or not item.pinned:
+                    item.group = ""
         except (OSError, ValueError, TypeError):
             self.items = []
+            self.groups = []
 
     def save(self):
         img_dir = os.path.join(self.data_dir, "images")
@@ -156,7 +210,7 @@ class Store:
         for sha, data in list(self._unsaved_images.items()):
             _atomic_write(self.image_path(sha), data)
             del self._unsaved_images[sha]
-        payload = json.dumps({"version": 1, "boot_id": self.boot_id,
+        payload = json.dumps({"version": 1, "boot_id": self.boot_id, "groups": self.groups,
                               "items": [asdict(i) for i in self.items]},
                              ensure_ascii=False).encode("utf-8")
         _atomic_write(os.path.join(self.data_dir, "history.json"), payload)
