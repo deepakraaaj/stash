@@ -35,11 +35,13 @@
 
 ## Install
 
+Paste this into a terminal:
+
 ```bash
-git clone https://github.com/deepakraaaj/stash.git
-cd stash
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/deepakraaaj/stash/main/get.sh | bash
 ```
+
+Run the same command again later to update. (Prefer git? `git clone https://github.com/deepakraaaj/stash.git && cd stash && ./install.sh` does the same.)
 
 Then **log out and log back in once.** GNOME on Wayland only loads new extensions at login. Locking the screen or waking from sleep is not enough.
 
@@ -136,8 +138,8 @@ journalctl --user -b | grep -i stash
 ## Uninstall
 
 ```bash
-./uninstall.sh            # removes Stash, keeps your history
-./uninstall.sh --purge    # also deletes your saved history and settings
+~/.local/lib/stash/uninstall.sh            # removes Stash, keeps your history
+~/.local/lib/stash/uninstall.sh --purge    # also deletes your saved history and settings
 ```
 
 This restores the original <kbd>Super</kbd>+<kbd>V</kbd> notification tray shortcut.
@@ -164,6 +166,7 @@ On other desktops the app watches the clipboard itself, through `wl-paste` or X1
 stash/              the app: D-Bus service, history store, popup UI, desktop backends
 gnome-extension/      GNOME Shell extension
 tests/                unit tests:  python3 -m unittest discover -s tests
+get.sh                one-line installer (downloads, then runs install.sh)
 install.sh            per-user installer
 uninstall.sh
 ```

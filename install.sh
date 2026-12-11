@@ -49,7 +49,7 @@ done
 # 2. App files
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR" "$HOME/.local/bin"
-cp -r "$SRC/stash" "$SRC/bin" "$APP_DIR/"
+cp -r "$SRC/stash" "$SRC/bin" "$SRC/uninstall.sh" "$APP_DIR/"
 find "$APP_DIR" -name __pycache__ -prune -exec rm -rf {} +
 chmod +x "$APP_DIR/bin/stash"
 ln -sf "$APP_DIR/bin/stash" "$BIN"
