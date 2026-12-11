@@ -102,3 +102,17 @@ gridview.clips > child:focus-visible {
   opacity: 0.7;
   margin: 2px 6px 0 6px;
 }
+
+/* drag to reorder: a line where the card will land (and no outline around the whole list) */
+gridview.clips:drop(active) {
+  box-shadow: none;
+  outline: none;
+}
+
+gridview.clips > child.drop-above {
+  box-shadow: 0 -4px 0 -1px var(--accent-bg-color);
+}
+
+gridview.clips > child.drop-below {
+  box-shadow: 0 4px 0 -1px var(--accent-bg-color);
+}

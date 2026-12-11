@@ -14,6 +14,7 @@
 - **Text and images**: screenshots and copied images get thumbnails
 - **Pin favourites**: pinned items survive *Clear all*, restarts and auto-delete
 - **Groups**: sort pinned items into groups like *Work* or *Code*, shown as tabs. Just drag a card onto a tab
+- **Drag to reorder**: drag cards up and down to arrange them your way
 - **Like Windows, history resets on restart**: only pinned items are kept (you can turn this off)
 - **Settings**: choose auto-delete time, how many items to keep (or unlimited), and whether to save images
 - **Keyboard friendly**: works without ever touching the mouse
@@ -63,6 +64,8 @@ The installer works per user and needs no `sudo`. It:
 | <kbd>Esc</kbd> or click outside | Close |
 
 Use the **⋯** button on an item to pin, delete, or add it to a group. **Clear all** removes everything except pinned items.
+
+**Drag a card up or down** to reorder it. A line shows where it will land, and the list scrolls when you drag near its top or bottom edge. Reordering works inside group tabs too. New copies still appear at the top.
 
 ## Groups
 

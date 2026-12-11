@@ -95,8 +95,16 @@ class ClipCard(Gtk.Box):
         if n_press == 1 and self._press_ok and self.item:
             self.window.app.paste(self.item)
 
+    def show_drop_line(self, css_class):
+        # The GridView's child wraps the card and draws the card background: mark that.
+        cell = self.get_parent()
+        if cell:
+            for c in ("drop-above", "drop-below"):
+                (cell.add_css_class if c == css_class else cell.remove_css_class)(c)
+
     def _on_drag_begin(self, source, _drag):
-        source.set_icon(Gtk.WidgetPaintable.new(self), 20, 20)
+        # Drag the whole card (the GridView cell draws its background), not just the text.
+        source.set_icon(Gtk.WidgetPaintable.new(self.get_parent() or self), 20, 20)
         self.window.set_dragging(True)
 
     def _build_popover(self, _button):
@@ -238,6 +246,17 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         self.empty = empty = Gtk.Label(label=EMPTY_TEXT, wrap=True, justify=Gtk.Justification.CENTER,
                           valign=Gtk.Align.CENTER, max_width_chars=30)
         empty.add_css_class("empty")
+        self._drop_line = None   # (card, css class) currently showing the reorder line
+        reorder = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+        reorder.connect("motion", self._on_reorder_motion)
+        reorder.connect("leave", lambda *_: self._set_drop_line(None, None))
+        reorder.connect("drop", self._on_reorder_drop)
+        self.list.add_controller(reorder)
+        self._scroll_speed, self._scroll_source = 0, 0
+        drag_motion = Gtk.DropControllerMotion()
+        drag_motion.connect("motion", self._on_drag_motion)
+        drag_motion.connect("leave", lambda *_: self._autoscroll(0))
+        self.scroller.add_controller(drag_motion)
         self.stack = Gtk.Stack(vexpand=True)
         self.stack.add_named(self.scroller, "list")
         self.stack.add_named(empty, "empty")
@@ -483,10 +502,90 @@ class ClipboardWindow(Gtk.ApplicationWindow):
         naming = self.tabs.get_visible_child_name() == "name"
         self.tabs.set_visible(bool(self.store.groups) or self._dragging or naming)
 
-    # -- drag and drop: drag a card onto a tab to group it ---------------------
+    # -- drag and drop: onto a tab to group it, onto a card to reorder ----------
     def set_dragging(self, dragging):
         self._dragging = dragging
         self._sync_tabs_visible()
+        if not dragging:
+            self._autoscroll(0)
+
+    def _card_at(self, x, y):
+        """The card under (x, y) in list coordinates and whether y is in its top half.
+        Points in the gaps between cards snap to the nearest card."""
+        for dy in (0, -4, 4, -8, 8, -12, 12):
+            w = self.list.pick(x, y + dy, Gtk.PickFlags.DEFAULT)
+            while w is not None and w is not self.list:
+                card = w if isinstance(w, ClipCard) else None
+                if card is None and w.get_parent() is self.list and \
+                        isinstance(w.get_first_child(), ClipCard):
+                    card = w.get_first_child()    # in the cell's padding
+                if card is not None and card.item is not None:
+                    ok, p = self.list.compute_point(card, Graphene.Point().init(x, y))
+                    return card, (p.y if ok else 0) < card.get_height() / 2
+                w = w.get_parent()
+        return None, False
+
+    def _set_drop_line(self, card, css_class):
+        if self._drop_line and self._drop_line[0] is not card:
+            self._drop_line[0].show_drop_line(None)
+        if card:
+            card.show_drop_line(css_class)
+        self._drop_line = (card, css_class) if card else None
+
+    def _on_reorder_motion(self, _target, x, y):
+        card, above = self._card_at(x, y)
+        self._set_drop_line(card, "drop-above" if above else "drop-below")
+        return Gdk.DragAction.MOVE
+
+    def _on_reorder_drop(self, _target, item_id, x, y):
+        card, above = self._card_at(x, y)
+        self._set_drop_line(None, None)
+        if card is None:
+            self.set_dragging(False)
+            return False
+        self.reorder(item_id, card.item, above)
+        return True
+
+    def reorder(self, item_id, target, above):
+        """Move `item_id` just above/below `target` (works the same inside a group tab)."""
+        self.set_dragging(False)
+        if item_id == target.id:
+            return
+        if above:
+            before_id = target.id
+        else:
+            items = self.store.items
+            i = items.index(target) + 1
+            if i < len(items) and items[i].id == item_id:
+                return   # already right below the target
+            before_id = items[i].id if i < len(items) else None
+        if self.store.move(item_id, before_id):
+            pos = self._visible_pos(item_id)
+            if pos is not None:
+                self._select(pos)
+
+    def _on_drag_motion(self, _ctl, _x, y):
+        # Near the top/bottom edge of the list: scroll, faster the closer you get.
+        edge, height = 48, self.scroller.get_height()
+        if y < edge:
+            self._autoscroll(-(edge - y) / edge)
+        elif y > height - edge:
+            self._autoscroll((y - (height - edge)) / edge)
+        else:
+            self._autoscroll(0)
+
+    def _autoscroll(self, speed):
+        self._scroll_speed = speed
+        if speed and not self._scroll_source:
+            self._scroll_source = GLib.timeout_add(16, self._autoscroll_tick)
+
+    def _autoscroll_tick(self):
+        if not self._scroll_speed:
+            self._scroll_source = 0
+            return GLib.SOURCE_REMOVE
+        adj = self.scroller.get_vadjustment()
+        adj.set_value(adj.get_value() + self._scroll_speed * 18)
+        return GLib.SOURCE_CONTINUE
 
     def _drop_target(self, on_drop):
         def drop(_target, item_id, _x, _y):

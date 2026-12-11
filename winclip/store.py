@@ -99,6 +99,18 @@ class Store:
         for item in [i for i in self.items if not i.pinned and i.created < cutoff]:
             self._remove(item)
 
+    def move(self, item_id, before_id):
+        """Drag to reorder: put the item just before `before_id` (None = at the end)."""
+        item = self.get(item_id)
+        if not item or item_id == before_id:
+            return None
+        self.items.remove(item)
+        before = self.get(before_id) if before_id else None
+        index = self.items.index(before) if before else len(self.items)
+        self.items.insert(index, item)
+        self._emit("insert", item, index)
+        return item
+
     def get(self, item_id):
         return next((i for i in self.items if i.id == item_id), None)
 
