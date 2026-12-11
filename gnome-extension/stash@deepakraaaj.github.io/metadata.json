@@ -2,7 +2,7 @@
   "uuid": "stash@deepakraaaj.github.io",
   "name": "Stash",
   "description": "Windows-style (Super+V) clipboard history. Watches the clipboard, binds the shortcut, positions the Stash popup at the pointer and pastes the chosen item. Requires the Stash daemon.",
-  "shell-version": ["48", "49", "50"],
+  "shell-version": ["46", "47", "48", "49", "50"],
   "settings-schema": "org.gnome.shell.extensions.stash",
   "url": "https://github.com/deepakraaaj/stash",
   "version": 1

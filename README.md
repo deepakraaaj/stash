@@ -24,7 +24,7 @@
 
 ## Requirements
 
-- Linux with **GNOME 50 on Wayland** (tested on Ubuntu 26.04). GNOME 48 and 49 should work but are untested. See [other desktops](#other-desktops) for KDE, Sway, Hyprland and X11.
+- Linux with **GNOME 46 to 50 on Wayland**, e.g. Ubuntu 24.04 or newer (tested on Ubuntu 26.04 with GNOME 50). See [other desktops](#other-desktops) for KDE, Sway, Hyprland and X11.
 - Python 3 with GTK 4 and libadwaita bindings:
 
 | Distro | Command |

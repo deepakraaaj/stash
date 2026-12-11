@@ -90,7 +90,9 @@ export default class StashExtension extends Extension {
             () => this._callDaemon('Toggle', null));
 
         // 3. Paste service + virtual keyboard
-        const seat = global.stage.context.get_backend().get_default_seat();
+        // GNOME 46 has no stage.context; it uses Clutter.get_default_backend() instead.
+        const backend = global.stage.context?.get_backend() ?? Clutter.get_default_backend();
+        const seat = backend.get_default_seat();
         this._virtualDevice = seat.create_virtual_device(
             Clutter.InputDeviceType.KEYBOARD_DEVICE);
         this._dbusImpl = Gio.DBusExportedObject.wrapJSObject(ShellIface, this);

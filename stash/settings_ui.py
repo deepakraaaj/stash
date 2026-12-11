@@ -80,8 +80,12 @@ class SettingsWindow(Adw.ApplicationWindow):
         page.add(content)
 
         data = Adw.PreferencesGroup(title="Data")
-        clear = Adw.ButtonRow(title="Clear history now")
-        clear.add_css_class("destructive-action")
+        if hasattr(Adw, "ButtonRow"):  # libadwaita 1.6+
+            clear = Adw.ButtonRow(title="Clear history now")
+            clear.add_css_class("destructive-action")
+        else:  # libadwaita 1.5 (Ubuntu 24.04)
+            clear = Adw.ActionRow(title="Clear history now", activatable=True)
+            clear.add_css_class("error")
         clear.connect("activated", self._on_clear)
         data.add(clear)
         page.add(data)

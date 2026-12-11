@@ -99,6 +99,8 @@ EOF
 # 4. Desktop integration
 SESSION="${XDG_SESSION_TYPE:-}"
 DESKTOP="${XDG_CURRENT_DESKTOP:-}"
+# Over SSH these are unset (session "tty"): if GNOME is installed, set up for GNOME anyway.
+if [[ -z "$DESKTOP" ]] && command -v gnome-shell >/dev/null; then DESKTOP=GNOME; fi
 NEED_RELOGIN=0
 if [[ "$DESKTOP" == *GNOME* ]] && command -v gnome-extensions >/dev/null; then
   rm -rf "$EXT_DIR"
@@ -119,7 +121,7 @@ PY
   gsettings set org.gnome.shell disable-user-extensions false
   # Free Super+V from GNOME's notification tray (Super+M still opens it).
   gsettings set org.gnome.shell.keybindings toggle-message-tray "['<Super>m']"
-  [[ "$SESSION" == wayland ]] && NEED_RELOGIN=1
+  [[ "$SESSION" != x11 ]] && NEED_RELOGIN=1  # Wayland, or installed over SSH
 fi
 
 # 5. (Re)start the daemon. Start it through D-Bus so it runs as a clean session service, not
