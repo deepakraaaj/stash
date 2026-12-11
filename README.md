@@ -1,0 +1,141 @@
+# WinClip
+
+**Windows-style clipboard history for Linux.** Press <kbd>Super</kbd>+<kbd>V</kbd>, pick something you copied earlier, and it's pasted straight into the app you're using, just like <kbd>Win</kbd>+<kbd>V</kbd> on Windows 11.
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="WinClip popup showing recent text and image clipboard items" width="360">
+</p>
+
+## Features
+
+- **Instant popup**: opens in about 10–20 ms, right at your mouse pointer
+- **Pastes for you**: choose an item and it's typed into the window you were in. No extra <kbd>Ctrl</kbd>+<kbd>V</kbd>
+- **Text and images**: screenshots and copied images get thumbnails
+- **Pin favourites**: pinned items survive *Clear all* and never drop off the list
+- **Keyboard friendly**: works without ever touching the mouse
+- **Terminal-aware**: pastes with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> in terminals
+- **Private**: skips items password managers mark as secret, and stores history only on your machine, readable only by you
+- **Follows your theme**: light and dark mode, using your system accent colour
+
+## Requirements
+
+- Linux with **GNOME 50 on Wayland** (tested on Ubuntu 26.04). GNOME 48 and 49 should work but are untested. See [other desktops](#other-desktops) for KDE, Sway, Hyprland and X11.
+- Python 3 with GTK 4 and libadwaita bindings:
+
+| Distro | Command |
+|---|---|
+| Ubuntu / Debian | `sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1` |
+| Fedora | `sudo dnf install python3-gobject gtk4 libadwaita` |
+| Arch | `sudo pacman -S python-gobject gtk4 libadwaita` |
+
+## Install
+
+```bash
+git clone https://github.com/deepakraaaj/winclip.git
+cd winclip
+./install.sh
+```
+
+Then **log out and log back in once.** GNOME on Wayland only loads new extensions at login. Locking the screen or waking from sleep is not enough.
+
+Copy a few things and press <kbd>Super</kbd>+<kbd>V</kbd>.
+
+The installer works per user and needs no `sudo`. It:
+- installs the app to `~/.local/lib/winclip` and the `winclip` command to `~/.local/bin`
+- installs and enables a small GNOME Shell extension
+- starts WinClip at login
+- moves GNOME's notification tray shortcut off <kbd>Super</kbd>+<kbd>V</kbd>. It still opens with <kbd>Super</kbd>+<kbd>M</kbd>.
+
+## Usage
+
+| Key | Action |
+|---|---|
+| <kbd>Super</kbd>+<kbd>V</kbd> | Open / close clipboard history |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Move between items |
+| <kbd>Enter</kbd> or click | Paste the selected item |
+| <kbd>P</kbd> | Pin / unpin |
+| <kbd>Delete</kbd> | Remove the item |
+| <kbd>Esc</kbd> or click outside | Close |
+
+Use the **⋯** button on an item to pin or delete it with the mouse. **Clear all** removes everything except pinned items.
+
+WinClip keeps the 25 most recent items, plus any number of pinned ones. Copying something that's already in the list moves it to the top instead of adding a duplicate.
+
+## Other desktops
+
+| Desktop | Status | Extra packages | Shortcut |
+|---|---|---|---|
+| GNOME 50 (Wayland) | ✅ Tested | none | set up automatically |
+| GNOME 48–49 (Wayland) | 🧪 Should work, untested | none | set up automatically |
+| KDE Plasma, Sway, Hyprland (Wayland) | 🧪 Experimental | `wl-clipboard`; `wtype` or `ydotool` for auto-paste | bind `winclip toggle` yourself |
+| Other X11 desktops | 🧪 Experimental | `xdotool` for auto-paste | bind `winclip toggle` yourself |
+
+Without the auto-paste tool, WinClip still puts the item on your clipboard; just press <kbd>Ctrl</kbd>+<kbd>V</kbd>.
+
+## Troubleshooting
+
+**<kbd>Super</kbd>+<kbd>V</kbd> does nothing.** First check that you've logged out and back in since installing; `uptime -s` shows when the system last booted. Then check the extension:
+
+```bash
+gnome-extensions info winclip@kritilabs.com   # should show "State: ACTIVE"
+gnome-extensions enable winclip@kritilabs.com
+```
+
+**Nothing shows up in the history.** Check the background service is running:
+
+```bash
+pgrep -af "winclip daemon" || winclip &
+```
+
+**Logs:**
+
+```bash
+journalctl --user -b | grep -i winclip
+```
+
+## Uninstall
+
+```bash
+./uninstall.sh            # removes WinClip, keeps your history
+./uninstall.sh --purge    # also deletes your saved history
+```
+
+This restores the original <kbd>Super</kbd>+<kbd>V</kbd> notification tray shortcut.
+
+## How it works
+
+On GNOME with Wayland, ordinary apps can't watch the clipboard in the background or type into other windows. WinClip is therefore split into two parts that talk over D-Bus:
+
+```
+ GNOME Shell extension                       WinClip app (Python, GTK 4)
+ ─────────────────────                       ───────────────────────────
+ clipboard changed ──── AddText / AddImage ──▶ history store (~/.local/share/winclip)
+ Super+V pressed ─────────── Toggle ─────────▶ show / hide popup
+ place popup at pointer ◀── window appears
+ set clipboard + Ctrl+V ◀── PasteText / PasteImage ── you pick an item
+```
+
+- The **app** runs in the background, so the popup is already built and opens instantly.
+- The **extension** only accepts paste requests from the running WinClip app.
+
+On other desktops the app watches the clipboard itself, through `wl-paste` or X11 events. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
+
+```
+winclip/              the app: D-Bus service, history store, popup UI, desktop backends
+gnome-extension/      GNOME Shell extension
+tests/                unit tests:  python3 -m unittest discover -s tests
+install.sh            per-user installer
+uninstall.sh
+```
+
+## Commands
+
+```bash
+winclip           # run the background service (started automatically at login)
+winclip toggle    # show / hide the popup
+winclip quit      # stop the service
+```
+
+## License
+
+[MIT](LICENSE)
