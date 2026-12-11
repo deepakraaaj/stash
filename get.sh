@@ -5,8 +5,7 @@ set -euo pipefail
 
 # Wrapped in a function so a half-downloaded script never runs.
 main() {
-  local tmp
-  tmp="$(mktemp -d)"
+  tmp="$(mktemp -d)"  # not local: the EXIT trap runs after main returns
   trap 'rm -rf "$tmp"' EXIT
   echo "Downloading Stash..."
   curl -fsSL https://github.com/deepakraaaj/stash/archive/refs/heads/main.tar.gz | tar -xz -C "$tmp"
