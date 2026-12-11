@@ -14,7 +14,7 @@ def _run(argv, callback, stdin=None):
     try:
         proc = Gio.Subprocess.new(argv, flags)
     except GLib.Error as e:
-        print(f"winclip: {argv[0]}: {e.message}")
+        print(f"stash: {argv[0]}: {e.message}")
         return
 
     def done(p, res):
@@ -34,7 +34,7 @@ class WlrootsBackend:
 
     def start(self):
         if not shutil.which("wl-paste"):
-            print("winclip: wl-paste not found (install wl-clipboard); history disabled")
+            print("stash: wl-paste not found (install wl-clipboard); history disabled")
             return
         # `wl-paste --watch echo` prints a line on every clipboard change.
         self.watch = Gio.Subprocess.new(["wl-paste", "--watch", "echo"],

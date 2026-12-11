@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# WinClip launcher: runs the package from the repo this script lives in.
+# Stash launcher: runs the package from the repo this script lives in.
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
-exec python3 -m winclip "$@"
+exec python3 -m stash "$@"

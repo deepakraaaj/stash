@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from winclip.store import MAX_TEXT_BYTES, MAX_UNPINNED, Store  # noqa: E402
+from stash.store import MAX_TEXT_BYTES, MAX_UNPINNED, Store  # noqa: E402
 
 PNG_A = b"\x89PNG\r\n\x1a\nAAAA"
 PNG_B = b"\x89PNG\r\n\x1a\nBBBB"
@@ -14,7 +14,7 @@ PNG_B = b"\x89PNG\r\n\x1a\nBBBB"
 class StoreTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.dir = os.path.join(self.tmp.name, "winclip")
+        self.dir = os.path.join(self.tmp.name, "stash")
         self.store = Store(self.dir)
         self.events = []
         self.store.connect(lambda ev, item, idx: self.events.append((ev, item.id, idx)))

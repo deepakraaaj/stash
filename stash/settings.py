@@ -1,4 +1,4 @@
-"""User settings, stored as JSON in ~/.config/winclip/settings.json. Pure Python (no GTK)."""
+"""User settings, stored as JSON in ~/.config/stash/settings.json. Pure Python (no GTK)."""
 import json
 import os
 
@@ -16,8 +16,8 @@ AUTO_DELETE_CHOICES = [0, 3600, 86400, 7 * 86400, 30 * 86400]
 
 
 def config_dir():
-    return os.environ.get("WINCLIP_CONFIG_DIR") or os.path.join(
-        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "winclip")
+    return os.environ.get("STASH_CONFIG_DIR") or os.path.join(
+        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "stash")
 
 
 def settings_path():

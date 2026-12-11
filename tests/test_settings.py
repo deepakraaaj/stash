@@ -6,17 +6,17 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from winclip import settings  # noqa: E402
-from winclip.store import Store  # noqa: E402
+from stash import settings  # noqa: E402
+from stash.store import Store  # noqa: E402
 
 
 class SettingsFileTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        os.environ["WINCLIP_CONFIG_DIR"] = self.tmp.name
+        os.environ["STASH_CONFIG_DIR"] = self.tmp.name
 
     def tearDown(self):
-        del os.environ["WINCLIP_CONFIG_DIR"]
+        del os.environ["STASH_CONFIG_DIR"]
         self.tmp.cleanup()
 
     def test_defaults_when_missing(self):

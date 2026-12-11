@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from winclip.store import Store  # noqa: E402
+from stash.store import Store  # noqa: E402
 
 
 class ReorderTest(unittest.TestCase):

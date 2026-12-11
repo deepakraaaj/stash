@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# WinClip installer (per-user, no sudo needed).
+# Stash installer (per-user, no sudo needed).
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
-APP_DIR="$HOME/.local/lib/winclip"
-BIN="$HOME/.local/bin/winclip"
-EXT_UUID="winclip@kritilabs.com"
+APP_DIR="$HOME/.local/lib/stash"
+BIN="$HOME/.local/bin/stash"
+EXT_UUID="stash@kritilabs.com"
 EXT_DIR="$HOME/.local/share/gnome-shell/extensions/$EXT_UUID"
 
 # 1. Dependencies
@@ -17,25 +17,54 @@ if ! python3 -c "import gi; gi.require_version('Gtk','4.0'); gi.require_version(
   exit 1
 fi
 
+# 1b. Upgrade from the old "WinClip" name: stop it, remove its files, keep your history/settings.
+if [[ -e "$HOME/.local/lib/winclip" || -e "$HOME/.local/share/gnome-shell/extensions/winclip@kritilabs.com" ]]; then
+  "$HOME/.local/bin/winclip" quit >/dev/null 2>&1 || true
+  pkill -f '^(/usr/bin/)?python3 -m winclip( |$)' 2>/dev/null || true
+  for _ in $(seq 30); do
+    gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+      --method org.freedesktop.DBus.NameHasOwner com.kritilabs.WinClip 2>/dev/null | grep -q true || break
+    sleep 0.1
+  done
+  gnome-extensions disable winclip@kritilabs.com 2>/dev/null || true
+  python3 - <<'PY' 2>/dev/null || true
+import ast, subprocess
+key = ["org.gnome.shell", "enabled-extensions"]
+cur = subprocess.run(["gsettings", "get", *key], capture_output=True, text=True).stdout
+exts = ast.literal_eval(cur.replace("@as ", "").strip() or "[]")
+if "winclip@kritilabs.com" in exts:
+    subprocess.run(["gsettings", "set", *key, str([e for e in exts if e != "winclip@kritilabs.com"])])
+PY
+  rm -rf "$HOME/.local/lib/winclip" "$HOME/.local/share/gnome-shell/extensions/winclip@kritilabs.com"
+  rm -f "$HOME/.local/bin/winclip" \
+        "$HOME/.local/share/dbus-1/services/com.kritilabs.WinClip.service" \
+        "$HOME/.local/share/dbus-1/services/com.kritilabs.WinClip.Settings.service" \
+        "$HOME/.config/autostart/com.kritilabs.WinClip.desktop" \
+        "$HOME/.local/share/applications/com.kritilabs.WinClip.Settings.desktop"
+fi
+for d in "$HOME/.local/share" "$HOME/.config"; do
+  if [[ -d "$d/winclip" && ! -e "$d/stash" ]]; then mv "$d/winclip" "$d/stash"; fi
+done
+
 # 2. App files
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR" "$HOME/.local/bin"
-cp -r "$SRC/winclip" "$SRC/bin" "$APP_DIR/"
+cp -r "$SRC/stash" "$SRC/bin" "$APP_DIR/"
 find "$APP_DIR" -name __pycache__ -prune -exec rm -rf {} +
-chmod +x "$APP_DIR/bin/winclip"
-ln -sf "$APP_DIR/bin/winclip" "$BIN"
+chmod +x "$APP_DIR/bin/stash"
+ln -sf "$APP_DIR/bin/stash" "$BIN"
 
 # 3. D-Bus activation (starts the daemon on first use) + autostart at login (first popup is instant)
 mkdir -p "$HOME/.local/share/dbus-1/services" "$HOME/.config/autostart"
-cat > "$HOME/.local/share/dbus-1/services/com.kritilabs.WinClip.service" <<EOF
+cat > "$HOME/.local/share/dbus-1/services/com.kritilabs.Stash.service" <<EOF
 [D-BUS Service]
-Name=com.kritilabs.WinClip
+Name=com.kritilabs.Stash
 Exec=$BIN daemon
 EOF
-cat > "$HOME/.config/autostart/com.kritilabs.WinClip.desktop" <<EOF
+cat > "$HOME/.config/autostart/com.kritilabs.Stash.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=WinClip
+Name=Stash
 Comment=Windows-style clipboard history (Super+V)
 Exec=$BIN daemon
 NoDisplay=true
@@ -44,15 +73,15 @@ EOF
 
 # Settings entry in the app grid / launcher
 mkdir -p "$HOME/.local/share/applications"
-cat > "$HOME/.local/share/dbus-1/services/com.kritilabs.WinClip.Settings.service" <<EOF
+cat > "$HOME/.local/share/dbus-1/services/com.kritilabs.Stash.Settings.service" <<EOF
 [D-BUS Service]
-Name=com.kritilabs.WinClip.Settings
+Name=com.kritilabs.Stash.Settings
 Exec=$BIN daemon
 EOF
-cat > "$HOME/.local/share/applications/com.kritilabs.WinClip.Settings.desktop" <<EOF
+cat > "$HOME/.local/share/applications/com.kritilabs.Stash.Settings.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=WinClip Settings
+Name=Stash Settings
 Comment=Clipboard history settings
 Exec=$BIN settings
 Icon=edit-paste
@@ -79,8 +108,8 @@ import ast, subprocess
 key = ["org.gnome.shell", "enabled-extensions"]
 cur = subprocess.run(["gsettings", "get", *key], capture_output=True, text=True).stdout
 exts = ast.literal_eval(cur.replace("@as ", "").strip() or "[]")
-if "winclip@kritilabs.com" not in exts:
-    subprocess.run(["gsettings", "set", *key, str(exts + ["winclip@kritilabs.com"])], check=True)
+if "stash@kritilabs.com" not in exts:
+    subprocess.run(["gsettings", "set", *key, str(exts + ["stash@kritilabs.com"])], check=True)
 PY
   gsettings set org.gnome.shell disable-user-extensions false
   # Free Super+V from GNOME's notification tray (Super+M still opens it).
@@ -90,21 +119,21 @@ fi
 
 # 5. (Re)start the daemon. Start it through D-Bus so it runs as a clean session service, not
 #    inside whatever launched this script (e.g. an editor's sandbox, which GNOME would then
-#    treat as the owner of WinClip's windows).
+#    treat as the owner of Stash's windows).
 "$BIN" quit >/dev/null 2>&1 || true
 # Old standalone Settings windows would keep the Settings name and receive every "open
 # Settings" request; close them so the new daemon hosts Settings. (Settings save instantly.)
-pkill -f '^(/usr/bin/)?python3 -m winclip settings$' 2>/dev/null || true
+pkill -f '^(/usr/bin/)?python3 -m stash settings$' 2>/dev/null || true
 dbus_call() { gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
                 --method "org.freedesktop.DBus.$1" "${@:2}"; }
 for _ in $(seq 30); do
-  dbus_call NameHasOwner com.kritilabs.WinClip 2>/dev/null | grep -q true || break
+  dbus_call NameHasOwner com.kritilabs.Stash 2>/dev/null | grep -q true || break
   sleep 0.1
 done
 dbus_call ReloadConfig >/dev/null 2>&1 || true
-dbus_call StartServiceByName com.kritilabs.WinClip 0 >/dev/null
+dbus_call StartServiceByName com.kritilabs.Stash 0 >/dev/null
 
-echo "WinClip installed."
+echo "Stash installed."
 if [[ "$DESKTOP" == *GNOME* ]]; then
   if [[ "$NEED_RELOGIN" == 1 ]]; then
     echo "Log out and back in once so GNOME loads the extension, then press Super+V."

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.stash" path="/org/gnome/shell/extensions/stash/">
+    <key name="toggle-shortcut" type="as">
+      <default><![CDATA[['<Super>v']]]></default>
+      <summary>Toggle the Stash clipboard history popup</summary>
+      <description>Keyboard shortcut that shows or hides the Stash clipboard history panel.</description>
+    </key>
+  </schema>
+</schemalist>

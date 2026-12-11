@@ -170,7 +170,7 @@ class ClipboardWindow(Gtk.ApplicationWindow):
                          hide_on_close=True)
         self.app = app
         self.store = app.store
-        self.add_css_class("winclip")
+        self.add_css_class("stash")
         self._items = {i.id: i for i in self.store.items}   # item id -> Item
         self._cards = {}      # item id -> ClipCard currently bound to it
         self.textures = {}    # sha -> Gdk.Texture (decoded once)
@@ -273,7 +273,7 @@ class ClipboardWindow(Gtk.ApplicationWindow):
 
     def _open_settings(self, *_):
         # Get an xdg-activation token while this popup still has focus from the click, and hand
-        # it to Settings; without it GNOME shows "WinClip Settings is ready" instead of raising it.
+        # it to Settings; without it GNOME shows "Stash Settings is ready" instead of raising it.
         token = self.get_display().get_app_launch_context().get_startup_notify_id(None, [])
         self.hide()
         settings_app = self.app.settings_app

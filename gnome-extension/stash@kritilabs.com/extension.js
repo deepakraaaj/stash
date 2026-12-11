@@ -1,5 +1,5 @@
-// WinClip GNOME Shell extension.
-// See CONTRACT.md: watches the clipboard and feeds the WinClip daemon, binds
+// Stash GNOME Shell extension.
+// See CONTRACT.md: watches the clipboard and feeds the Stash daemon, binds
 // the toggle shortcut, places the popup at the pointer and synthesizes paste.
 
 import Clutter from 'gi://Clutter';
@@ -12,11 +12,11 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const APP_ID = 'com.kritilabs.WinClip';
-const DAEMON_NAME = 'com.kritilabs.WinClip';
-const DAEMON_PATH = '/com/kritilabs/WinClip';
-const DAEMON_IFACE = 'com.kritilabs.WinClip';
-const SHELL_PATH = '/com/kritilabs/WinClip/Shell';
+const APP_ID = 'com.kritilabs.Stash';
+const DAEMON_NAME = 'com.kritilabs.Stash';
+const DAEMON_PATH = '/com/kritilabs/Stash';
+const DAEMON_IFACE = 'com.kritilabs.Stash';
+const SHELL_PATH = '/com/kritilabs/Stash/Shell';
 
 const PASSWORD_HINT_MIME = 'x-kde-passwordManagerHint';
 const IMAGE_MIME = 'image/png';
@@ -36,7 +36,7 @@ const TERMINAL_CLASSES = [
 
 const ShellIface = `
 <node>
-  <interface name="com.kritilabs.WinClip.Shell">
+  <interface name="com.kritilabs.Stash.Shell">
     <method name="PasteText">
       <arg type="s" direction="in" name="text"/>
     </method>
@@ -47,7 +47,7 @@ const ShellIface = `
   </interface>
 </node>`;
 
-function isWinClipWindow(win) {
+function isStashWindow(win) {
     if (!win)
         return false;
     const id = APP_ID.toLowerCase();
@@ -55,9 +55,9 @@ function isWinClipWindow(win) {
         (win.get_gtk_application_id() ?? '').toLowerCase() === id;
 }
 
-// WinClip's own Settings window: raise it when it appears, so GNOME doesn't show a
-// "WinClip Settings is ready" notification instead (focus-stealing prevention).
-function isWinClipSettingsWindow(win) {
+// Stash's own Settings window: raise it when it appears, so GNOME doesn't show a
+// "Stash Settings is ready" notification instead (focus-stealing prevention).
+function isStashSettingsWindow(win) {
     const id = `${APP_ID}.Settings`.toLowerCase();
     return (win?.get_gtk_application_id() ?? '').toLowerCase() === id ||
         (win?.get_wm_class() ?? '').toLowerCase() === id;
@@ -68,7 +68,7 @@ function isTerminalWindow(win) {
     return TERMINAL_CLASSES.some(t => wmClass.includes(t));
 }
 
-export default class WinClipExtension extends Extension {
+export default class StashExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._cancellable = new Gio.Cancellable();
@@ -95,7 +95,7 @@ export default class WinClipExtension extends Extension {
             Clutter.InputDeviceType.KEYBOARD_DEVICE);
         this._dbusImpl = Gio.DBusExportedObject.wrapJSObject(ShellIface, this);
         this._dbusImpl.export(Gio.DBus.session, SHELL_PATH);
-        // Only the running WinClip daemon may ask us to paste (keystroke injection guard).
+        // Only the running Stash daemon may ask us to paste (keystroke injection guard).
         this._daemonOwner = null;
         this._watchId = Gio.bus_watch_name(Gio.BusType.SESSION, DAEMON_NAME,
             Gio.BusNameWatcherFlags.NONE,
@@ -148,11 +148,11 @@ export default class WinClipExtension extends Extension {
                         conn.call_finish(res);
                     } catch (e) {
                         if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                            console.warn(`WinClip: ${method} failed: ${e.message}`);
+                            console.warn(`Stash: ${method} failed: ${e.message}`);
                     }
                 });
         } catch (e) {
-            console.warn(`WinClip: ${method} failed: ${e.message}`);
+            console.warn(`Stash: ${method} failed: ${e.message}`);
         }
     }
 
@@ -196,7 +196,7 @@ export default class WinClipExtension extends Extension {
                 });
             }
         } catch (e) {
-            console.warn(`WinClip: reading clipboard failed: ${e.message}`);
+            console.warn(`Stash: reading clipboard failed: ${e.message}`);
         }
     }
 
@@ -206,7 +206,7 @@ export default class WinClipExtension extends Extension {
         if (this._daemonOwner && invocation.get_sender() === this._daemonOwner)
             return true;
         invocation.return_dbus_error('org.freedesktop.DBus.Error.AccessDenied',
-            'Only the WinClip daemon may paste');
+            'Only the Stash daemon may paste');
         return false;
     }
 
@@ -218,7 +218,7 @@ export default class WinClipExtension extends Extension {
             St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
             this._schedulePaste();
         } catch (e) {
-            console.warn(`WinClip: PasteText failed: ${e.message}`);
+            console.warn(`Stash: PasteText failed: ${e.message}`);
         }
     }
 
@@ -231,12 +231,12 @@ export default class WinClipExtension extends Extension {
                 mime || IMAGE_MIME, new GLib.Bytes(data));
             this._schedulePaste();
         } catch (e) {
-            console.warn(`WinClip: PasteImage failed: ${e.message}`);
+            console.warn(`Stash: PasteImage failed: ${e.message}`);
         }
     }
 
     _isPasteTarget(win) {
-        return win !== null && !isWinClipWindow(win);
+        return win !== null && !isStashWindow(win);
     }
 
     _schedulePaste() {
@@ -285,7 +285,7 @@ export default class WinClipExtension extends Extension {
     _sendPasteKeys() {
         const win = global.display.focus_window;
         if (!this._isPasteTarget(win)) {
-            console.warn('WinClip: no target window to paste into');
+            console.warn('Stash: no target window to paste into');
             return;
         }
         const keys = isTerminalWindow(win)
@@ -300,7 +300,7 @@ export default class WinClipExtension extends Extension {
             for (const key of keys.reverse())
                 this._virtualDevice.notify_keyval(time++, key, Clutter.KeyState.RELEASED);
         } catch (e) {
-            console.warn(`WinClip: synthesizing paste failed: ${e.message}`);
+            console.warn(`Stash: synthesizing paste failed: ${e.message}`);
         }
     }
 
@@ -311,9 +311,9 @@ export default class WinClipExtension extends Extension {
         // identity check happens once the window is first shown.
         const shownId = win.connect('shown', () => {
             this._forgetWindow(win);
-            if (isWinClipWindow(win))
+            if (isStashWindow(win))
                 this._placeAtPointer(win);
-            else if (isWinClipSettingsWindow(win))
+            else if (isStashSettingsWindow(win))
                 Main.activateWindow(win);
         });
         const unmanagedId = win.connect('unmanaged', () => this._forgetWindow(win));
@@ -345,7 +345,7 @@ export default class WinClipExtension extends Extension {
             win.move_frame(true, x, y);
             Main.activateWindow(win);
         } catch (e) {
-            console.warn(`WinClip: positioning failed: ${e.message}`);
+            console.warn(`Stash: positioning failed: ${e.message}`);
         }
     }
 }

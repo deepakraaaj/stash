@@ -19,8 +19,8 @@ MAX_TEXT_BYTES = 1024 * 1024
 
 
 def default_data_dir():
-    return os.environ.get("WINCLIP_DATA_DIR") or os.path.join(
-        os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "winclip")
+    return os.environ.get("STASH_DATA_DIR") or os.path.join(
+        os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "stash")
 
 
 @dataclass

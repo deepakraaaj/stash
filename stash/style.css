@@ -1,5 +1,5 @@
 /* Windows 11 clipboard panel look; colours come from libadwaita so light/dark follow the system. */
-window.winclip {
+window.stash {
   background: transparent;
   box-shadow: none;
 }

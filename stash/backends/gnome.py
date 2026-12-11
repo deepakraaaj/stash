@@ -24,11 +24,11 @@ class GnomeBackend:
                 GLib.Variant.new_from_bytes(GLib.VariantType("ay"), GLib.Bytes.new(data), True),
                 GLib.Variant("s", "image/png"))
         self.app.get_dbus_connection().call(
-            "org.gnome.Shell", "/com/kritilabs/WinClip/Shell", "com.kritilabs.WinClip.Shell",
+            "org.gnome.Shell", "/com/kritilabs/Stash/Shell", "com.kritilabs.Stash.Shell",
             method, args, None, Gio.DBusCallFlags.NO_AUTO_START, 2000, None, self._done)
 
     def _done(self, conn, result):
         try:
             conn.call_finish(result)
         except GLib.Error as e:
-            print(f"winclip: shell paste failed ({e.message}); item left on clipboard")
+            print(f"stash: shell paste failed ({e.message}); item left on clipboard")

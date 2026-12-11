@@ -1,6 +1,6 @@
-"""WinClip Settings window. Its own application id (so GNOME shows it as "WinClip Settings" and
-the extension doesn't treat it as the popup), but normally hosted inside the running WinClip
-daemon: GTK is already warm there, so it opens instantly. `winclip settings` and the app-grid
+"""Stash Settings window. Its own application id (so GNOME shows it as "Stash Settings" and
+the extension doesn't treat it as the popup), but normally hosted inside the running Stash
+daemon: GTK is already warm there, so it opens instantly. `stash settings` and the app-grid
 launcher just activate that instance over D-Bus. Every change is saved immediately; the daemon
 watches the settings file."""
 import gi
@@ -11,8 +11,8 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from . import settings  # noqa: E402
 
-APP_ID = "com.kritilabs.WinClip.Settings"
-DAEMON_ID = "com.kritilabs.WinClip"
+APP_ID = "com.kritilabs.Stash.Settings"
+DAEMON_ID = "com.kritilabs.Stash"
 
 MAX_ITEMS_LABELS = ["10", "25", "50", "100", "500", "Unlimited"]
 AUTO_DELETE_LABELS = ["Never", "After 1 hour", "After 1 day", "After 7 days", "After 30 days"]
@@ -44,7 +44,7 @@ class SettingsApp(Adw.Application):
 
 class SettingsWindow(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="WinClip Settings",
+        super().__init__(application=app, title="Stash Settings",
                          default_width=480, default_height=620, hide_on_close=app.hosted)
         self.values = settings.load()
 
@@ -114,7 +114,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         except OSError as e:
             self.toasts.add_toast(Adw.Toast(title=f"Could not save settings: {e.strerror}"))
 
-    # -- groups (owned by the running WinClip service) -------------------------
+    # -- groups (owned by the running Stash service) -------------------------
     def _daemon(self, method, args, callback=None):
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 
@@ -122,12 +122,12 @@ class SettingsWindow(Adw.ApplicationWindow):
             try:
                 reply = conn.call_finish(result)
             except GLib.Error:
-                self.toasts.add_toast(Adw.Toast(title="WinClip isn't running"))
+                self.toasts.add_toast(Adw.Toast(title="Stash isn't running"))
                 return
             if callback:
                 callback(reply)
 
-        bus.call(DAEMON_ID, "/com/kritilabs/WinClip", DAEMON_ID, method, args, None,
+        bus.call(DAEMON_ID, "/com/kritilabs/Stash", DAEMON_ID, method, args, None,
                  Gio.DBusCallFlags.NONE, 2000, None, done)
 
     def refresh(self):
@@ -174,7 +174,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         if response != "clear":
             return
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
-        bus.call(DAEMON_ID, "/com/kritilabs/WinClip", "org.gtk.Actions", "Activate",
+        bus.call(DAEMON_ID, "/com/kritilabs/Stash", "org.gtk.Actions", "Activate",
                  GLib.Variant("(sava{sv})", ("clear", [], {})), None,
                  Gio.DBusCallFlags.NONE, 2000, None, self._on_cleared)
 
@@ -183,4 +183,4 @@ class SettingsWindow(Adw.ApplicationWindow):
             bus.call_finish(result)
             self.toasts.add_toast(Adw.Toast(title="History cleared"))
         except GLib.Error:
-            self.toasts.add_toast(Adw.Toast(title="WinClip isn't running"))
+            self.toasts.add_toast(Adw.Toast(title="Stash isn't running"))

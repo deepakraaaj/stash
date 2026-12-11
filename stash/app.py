@@ -11,14 +11,14 @@ import time  # noqa: E402
 from . import backends, settings  # noqa: E402
 from .store import Store  # noqa: E402
 
-APP_ID = "com.kritilabs.WinClip"
-OBJECT_PATH = "/com/kritilabs/WinClip"
+APP_ID = "com.kritilabs.Stash"
+OBJECT_PATH = "/com/kritilabs/Stash"
 SAVE_DELAY_MS = 400
 PRUNE_INTERVAL_S = 60
 
 INTROSPECTION = """
 <node>
-  <interface name="com.kritilabs.WinClip">
+  <interface name="com.kritilabs.Stash">
     <method name="Toggle"/>
     <method name="AddText"><arg type="s" name="text" direction="in"/></method>
     <method name="AddImage">
@@ -37,7 +37,7 @@ INTROSPECTION = """
 """
 
 
-class WinClipApp(Adw.Application):
+class StashApp(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.store = None
@@ -115,7 +115,7 @@ class WinClipApp(Adw.Application):
         # Host the Settings window here: no new process, GTK already warm -> opens instantly.
         self._host_settings()
         # If an older standalone Settings window held the name, take over once it closes.
-        Gio.bus_watch_name(Gio.BusType.SESSION, "com.kritilabs.WinClip.Settings",
+        Gio.bus_watch_name(Gio.BusType.SESSION, "com.kritilabs.Stash.Settings",
                            Gio.BusNameWatcherFlags.NONE, None,
                            lambda *_: self.settings_app.get_is_remote() and self._host_settings())
         self.backend = backends.create(self)
@@ -140,7 +140,7 @@ class WinClipApp(Adw.Application):
         try:
             self.settings_app.register(None)
         except GLib.Error as e:
-            print(f"winclip: settings unavailable in-process: {e.message}")
+            print(f"stash: settings unavailable in-process: {e.message}")
             return
         if not self.settings_app.get_is_remote():
             GLib.idle_add(lambda: self.settings_app.prepare() or GLib.SOURCE_REMOVE)
@@ -172,7 +172,7 @@ class WinClipApp(Adw.Application):
         try:
             self.store.save()
         except OSError as e:
-            print(f"winclip: could not save history: {e}")
+            print(f"stash: could not save history: {e}")
         return GLib.SOURCE_REMOVE
 
     # -- actions from the UI --------------------------------------------------

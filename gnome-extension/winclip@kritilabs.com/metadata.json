@@ -1,9 +1,0 @@
-{
-  "uuid": "winclip@kritilabs.com",
-  "name": "WinClip",
-  "description": "Windows-style (Super+V) clipboard history. Watches the clipboard, binds the shortcut, positions the WinClip popup at the pointer and pastes the chosen item. Requires the WinClip daemon.",
-  "shell-version": ["48", "49", "50"],
-  "settings-schema": "org.gnome.shell.extensions.winclip",
-  "url": "https://github.com/deepakraaaj/winclip",
-  "version": 1
-}
